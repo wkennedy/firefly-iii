@@ -52,9 +52,7 @@ final class BudgetsSuggest extends Command
         $months    = (int) $this->option('months');
         $exclude   = array_values(array_filter(array_map('trim', explode(',', (string) $this->option('exclude'))), static fn(string $n): bool => '' !== $n));
         $statistic = (string) $this->option('statistic');
-        $users     = null !== $this->option('user')
-            ? User::query()->where('email', (string) $this->option('user'))->get()
-            : User::query()->orderBy('id')->get();
+        $users = null !== $this->option('user') ? User::query()->where('email', (string) $this->option('user'))->get() : User::query()->orderBy('id')->get();
 
         foreach ($users as $user) {
             $result = $suggester->suggest($user, $months, $exclude);

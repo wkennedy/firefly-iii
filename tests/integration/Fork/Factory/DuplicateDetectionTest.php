@@ -45,16 +45,6 @@ final class DuplicateDetectionTest extends TestCase
 {
     use CreatesTransactionGroups;
 
-    #[Override]
-    protected function setUp(): void
-    {
-        parent::setUp();
-        // upstream behaviour only; the fork's external_id registry is covered by Dedup\ExternalIdDedupTest
-        config(['fork.external_id_dedup' => false]);
-    }
-
-    private const array ROW = ['external_id' => 'simplefin-1', 'description' => 'WHOLEFDS MKT', 'amount' => '42.00'];
-
     public function testApiReportsDuplicateAsValidationError(): void
     {
         $user = $this->createAuthenticatedUser();
@@ -71,6 +61,8 @@ final class DuplicateDetectionTest extends TestCase
         self::assertArrayHasKey('transactions.0.description', $errors, json_encode($errors));
         self::assertStringContainsString(sprintf('Duplicate of transaction #%d.', (int) $first->json('data.id')), $errors['transactions.0.description'][0]);
     }
+
+    private const array ROW = ['external_id' => 'simplefin-1', 'description' => 'WHOLEFDS MKT', 'amount' => '42.00'];
 
     public function testDuplicateOfSoftDeletedTransactionIsStillRejected(): void
     {
@@ -128,6 +120,14 @@ final class DuplicateDetectionTest extends TestCase
         );
 
         self::assertSame(2, TransactionGroup::query()->where('user_id', $user->id)->count());
+    }
+
+    #[Override]
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // upstream behaviour only; the fork's external_id registry is covered by Dedup\ExternalIdDedupTest
+        config(['fork.external_id_dedup' => false]);
     }
 
     /**

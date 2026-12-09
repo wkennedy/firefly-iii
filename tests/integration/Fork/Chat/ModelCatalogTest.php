@@ -41,6 +41,24 @@ final class ModelCatalogTest extends TestCase
 {
     use FakesModelServer;
 
+    public function testACachedConnectionFailureIsRecheckedBeforeAQuestionFails(): void
+    {
+        $catalog = $this->catalog([new ConnectException('Connection refused', new Request('GET', 'x')), $this->models('b')]);
+        self::assertFalse($catalog->status()['connected']);
+
+        self::assertSame('b', $catalog->current());
+    }
+
+    public function testACachedEmptyListIsRecheckedBeforeAQuestionFails(): void
+    {
+        // A status poll landed while the server was between models; B is loaded moments later.
+        $catalog = $this->catalog([$this->models(), $this->models('b')]);
+        self::assertNull($catalog->status()['model']);
+
+        self::assertSame('b', $catalog->current());
+        self::assertSame('b', $catalog->status()['model'], 'the fresh answer replaced the cached one');
+    }
+
     public function testChoosesARequestedModelOnlyFromTheLiveList(): void
     {
         $catalog = $this->catalog([$this->models('a', 'b')]);
@@ -79,7 +97,8 @@ final class ModelCatalogTest extends TestCase
 
     public function testNoModelLoadedThrows(): void
     {
-        $catalog = $this->catalog([$this->models()]);
+        // Two empty answers: the cached one, and the recheck current() makes before giving up.
+        $catalog = $this->catalog([$this->models(), $this->models()]);
         $status  = $catalog->status();
         self::assertTrue($status['connected']);
         self::assertNull($status['model']);

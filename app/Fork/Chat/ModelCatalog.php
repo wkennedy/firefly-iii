@@ -66,6 +66,12 @@ final class ModelCatalog
             return $pin;
         }
         $lookup = $this->lookup();
+        if ([] === $lookup['models']) {
+            // A cached "nothing loaded" or "unreachable" may be a status poll that landed mid-swap or
+            // in a blip. Status dots can live with that for a TTL; a question should not fail on it.
+            $this->forget();
+            $lookup = $this->lookup();
+        }
         if (null !== $this->requested && in_array($this->requested, $lookup['models'], true)) {
             return $this->requested;
         }

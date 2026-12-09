@@ -71,7 +71,8 @@ final class LmStudioClientTest extends TestCase
 
     public function testNoLoadedModelFailsWithoutRetrying(): void
     {
-        $client = $this->client($this->catalog([$this->models()]), []);
+        // Two empty answers: the cached one, and the recheck current() makes before giving up.
+        $client = $this->client($this->catalog([$this->models(), $this->models()]), []);
 
         try {
             $client->complete([['role' => 'user', 'content' => 'x']], []);

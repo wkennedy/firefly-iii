@@ -75,11 +75,16 @@ return [
     // .fork/CHAT-DESIGN.md.
     'chat'            => (bool) env('FORK_CHAT', false),
     'chat_llm_url'    => (string) env('FORK_CHAT_LLM_URL', ''),
-    'chat_model'      => (string) env('FORK_CHAT_MODEL', 'qwen3.8-27b'),
+    // Empty: use whichever model the server has loaded (asked at {url}/models, cached
+    // chat_status_ttl seconds). A name pins it and the server is not asked.
+    'chat_model'      => (string) env('FORK_CHAT_MODEL', ''),
     // How many model→tool→model rounds one question may take before an answer is forced.
     'chat_max_rounds' => (int) env('FORK_CHAT_MAX_ROUNDS', 4),
     // Seconds to wait for one completion. A thinking model on a busy GPU is not fast.
     'chat_timeout'    => (int) env('FORK_CHAT_TIMEOUT', 120),
+    // Seconds the server's model list (and whether it answered at all) is cached for the chat
+    // header's status dot and for picking the model.
+    'chat_status_ttl' => (int) env('FORK_CHAT_STATUS_TTL', 30),
     // How many earlier turns of the conversation the browser may replay into a request.
     'chat_history'    => (int) env('FORK_CHAT_HISTORY', 12),
     // Hard cap on transaction rows handed to the model in one tool result.

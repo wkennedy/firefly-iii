@@ -28,6 +28,7 @@ use FireflyIII\Factory\AccountFactory as UpstreamAccountFactory;
 use FireflyIII\Factory\TransactionJournalFactory as UpstreamTransactionJournalFactory;
 use FireflyIII\Fork\Chat\ChatCompletionClient;
 use FireflyIII\Fork\Chat\LmStudioClient;
+use FireflyIII\Fork\Chat\ModelCatalog;
 use FireflyIII\Fork\Chat\ProposalStore;
 use FireflyIII\Fork\Config\LiabilityTransfers;
 use FireflyIII\Fork\Console\Commands\AutoBudgetCatchUp;
@@ -114,6 +115,9 @@ final class ForkServiceProvider extends ServiceProvider
 
         // Chat assistant: the completions client is bound behind an interface so the agent can be
         // tested against a replaying fake instead of a running model (config fork.chat).
+        // Which model the chat uses: the one the LLM server has loaded unless fork.chat_model pins one.
+        // Scoped, because it carries the model a request asked for.
+        $this->app->scoped(ModelCatalog::class, static fn(): ModelCatalog => new ModelCatalog(new GuzzleClient()));
         $this->app->bind(ChatCompletionClient::class, static fn(): LmStudioClient => new LmStudioClient(new GuzzleClient()));
 
         // Rule action `convert_liability_transfer` is always registered (so existing rules keep

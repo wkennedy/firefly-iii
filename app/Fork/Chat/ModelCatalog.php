@@ -27,7 +27,9 @@ namespace FireflyIII\Fork\Chat;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Exception\GuzzleException;
+use GuzzleHttp\Exception\RequestException;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 
 /**
  * FORK: which model the chat talks to. The LLM server holds one model at a time and will not load
@@ -120,9 +122,16 @@ final class ModelCatalog
                 'headers'         => ['Accept' => 'application/json']
             ]);
         } catch (ConnectException $e) {
-            return ['models' => [], 'error' => sprintf('cannot reach the model server at %s (%s)', $url, $e->getMessage())];
+            // The error goes to every logged-in user's status dot, so it names no host, port or
+            // credentials; the full message is in the log for whoever runs the server.
+            Log::warning(sprintf('fork.chat: model list unavailable: %s', $e->getMessage()));
+
+            return ['models' => [], 'error' => 'cannot reach the model server'];
         } catch (GuzzleException $e) {
-            return ['models' => [], 'error' => sprintf('model server returned an error: %s', $e->getMessage())];
+            Log::warning(sprintf('fork.chat: model list unavailable: %s', $e->getMessage()));
+            $code = $e instanceof RequestException ? $e->getResponse()?->getStatusCode() : null;
+
+            return ['models' => [], 'error' => null === $code ? 'model server returned an error' : sprintf('model server returned HTTP %d', $code)];
         }
 
         $json = json_decode((string) $response->getBody(), true);

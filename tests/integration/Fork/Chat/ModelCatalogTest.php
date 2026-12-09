@@ -55,6 +55,20 @@ final class ModelCatalogTest extends TestCase
         self::assertSame('a', $fresh->current());
     }
 
+    public function testErrorsDoNotRevealTheServerAddress(): void
+    {
+        config(['fork.chat_llm_url' => 'http://user:secret@10.0.0.5:1234/v1']);
+        $refused = new ConnectException(
+            'cURL error 7: Failed to connect to 10.0.0.5 port 1234',
+            new Request('GET', 'http://user:secret@10.0.0.5:1234/v1/models')
+        );
+        $status  = $this->catalog([$refused])->status();
+
+        self::assertFalse($status['connected']);
+        self::assertStringNotContainsString('10.0.0.5', (string) $status['error']);
+        self::assertStringNotContainsString('secret', (string) $status['error']);
+    }
+
     public function testGarbageResponseIsOffline(): void
     {
         $status = $this->catalog([new Response(200, [], '<html>nope</html>')])->status();

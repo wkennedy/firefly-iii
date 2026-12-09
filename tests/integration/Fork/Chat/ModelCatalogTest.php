@@ -59,6 +59,25 @@ final class ModelCatalogTest extends TestCase
         self::assertSame('b', $catalog->status()['model'], 'the fresh answer replaced the cached one');
     }
 
+    public function testAQuantSuffixedAliasOfALoadedModelIsNotASecondModel(): void
+    {
+        // Unsloth Studio lists the loaded model under its id and again as "<id>:<quant>".
+        $listing = new Response(
+            200,
+            [],
+            (string) json_encode([
+                'object' => 'list',
+                'data'   => [
+                    ['id' => 'unsloth/Qwen4-35B-A3B-GGUF', 'object' => 'model', 'loaded' => true],
+                    ['id' => 'unsloth/Qwen4-35B-A3B-GGUF:UD-Q5_K_XL', 'object' => 'model', 'loaded' => false],
+                    ['id' => 'unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS', 'object' => 'model', 'loaded' => true]
+                ]
+            ])
+        );
+
+        self::assertSame(['unsloth/Qwen4-35B-A3B-GGUF'], $this->catalog([$listing])->status()['models']);
+    }
+
     public function testARejectedKeySaysWhichSettingToCheck(): void
     {
         $refused = new Response(401, [], '{"error":{"message":"Not authenticated"}}');
@@ -66,6 +85,26 @@ final class ModelCatalogTest extends TestCase
 
         self::assertFalse($status['connected']);
         self::assertStringContainsString('FORK_CHAT_LLM_KEY', (string) $status['error']);
+    }
+
+    public function testAServerThatFlagsNothingLoadedHasNoModel(): void
+    {
+        $listing = new Response(
+            200,
+            [],
+            (string) json_encode([
+                'object' => 'list',
+                'data'   => [
+                    ['id' => 'cached-a', 'object' => 'model', 'loaded' => false],
+                    ['id' => 'cached-b', 'object' => 'model', 'loaded' => false]
+                ]
+            ])
+        );
+        $status = $this->catalog([$listing])->status();
+
+        self::assertTrue($status['connected']);
+        self::assertSame([], $status['models']);
+        self::assertNull($status['model']);
     }
 
     public function testChoosesARequestedModelOnlyFromTheLiveList(): void
@@ -125,6 +164,29 @@ final class ModelCatalogTest extends TestCase
         self::assertNull($status['model']);
         self::assertSame([], $status['models']);
         self::assertStringContainsString('cannot reach', (string) $status['error']);
+    }
+
+    public function testOnlyLoadedModelsCountWhenTheServerSaysWhichAreLoaded(): void
+    {
+        // Unsloth Studio lists its whole model cache and flags the one in memory.
+        $listing = new Response(
+            200,
+            [],
+            (string) json_encode([
+                'object' => 'list',
+                'data'   => [
+                    ['id' => 'cached-a', 'object' => 'model', 'loaded' => false, 'status' => ['value' => 'unloaded']],
+                    ['id' => 'in-memory', 'object' => 'model', 'loaded' => true, 'status' => ['value' => 'loaded']],
+                    ['id' => 'cached-b', 'object' => 'model', 'status' => ['value' => 'unloaded']],
+                    ['id' => 'also-in-memory', 'object' => 'model', 'status' => ['value' => 'loaded']]
+                ]
+            ])
+        );
+        $catalog = $this->catalog([$listing]);
+        $catalog->choose('cached-a');
+
+        self::assertSame(['in-memory', 'also-in-memory'], $catalog->status()['models']);
+        self::assertSame('in-memory', $catalog->current(), 'an unloaded model is never sent, even when asked for');
     }
 
     public function testPinnedModelNotLoadedIsReported(): void

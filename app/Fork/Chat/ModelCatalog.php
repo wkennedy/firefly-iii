@@ -163,13 +163,48 @@ final class ModelCatalog
             return ['models' => [], 'error' => 'model server gave an unexpected response to /models'];
         }
         $models = [];
+        $loaded = [];
+        $flags  = false;
         foreach ($json['data'] as $entry) {
-            if (is_array($entry) && is_string($entry['id'] ?? null) && '' !== $entry['id']) {
-                $models[] = $entry['id'];
+            if (!is_array($entry) || !is_string($entry['id'] ?? null) || '' === $entry['id']) {
+                continue;
+            }
+            $models[] = $entry['id'];
+            $state    = $this->loadState($entry);
+            $flags    = $flags || null !== $state;
+            if (true === $state) {
+                $loaded[] = $entry['id'];
             }
         }
 
-        return ['models' => $models, 'error' => null];
+        // Servers that list their whole cache (Unsloth Studio, LM Studio with JIT loading) flag what is
+        // in memory; only those count. A plain OpenAI-style list flags nothing and lists what it serves.
+        $listed = $flags ? $loaded : $models;
+
+        // "<id>:<quant>" is Unsloth Studio's second name for a model it also lists as "<id>": the
+        // same weights, so it is not offered as a second choice.
+        $listed = array_values(array_filter(
+            $listed,
+            static fn(string $id): bool => !str_contains($id, ':') || !in_array(substr($id, 0, (int) strrpos($id, ':')), $listed, true)
+        ));
+
+        return ['models' => $listed, 'error' => null];
+    }
+
+    /**
+     * Whether a /models entry says it is loaded: `loaded: true|false` or `status.value` (Unsloth
+     * Studio), or `state: "loaded"` (LM Studio). Null when the entry does not say.
+     *
+     * @param array<mixed> $entry
+     */
+    private function loadState(array $entry): null|bool
+    {
+        if (is_bool($entry['loaded'] ?? null)) {
+            return $entry['loaded'];
+        }
+        $state = $entry['status']['value'] ?? $entry['state'] ?? null;
+
+        return is_string($state) ? 'loaded' === $state : null;
     }
 
     /**

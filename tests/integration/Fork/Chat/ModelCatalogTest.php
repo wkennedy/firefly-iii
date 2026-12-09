@@ -62,7 +62,7 @@ final class ModelCatalogTest extends TestCase
             'cURL error 7: Failed to connect to 10.0.0.5 port 1234',
             new Request('GET', 'http://user:secret@10.0.0.5:1234/v1/models')
         );
-        $status  = $this->catalog([$refused])->status();
+        $status = $this->catalog([$refused])->status();
 
         self::assertFalse($status['connected']);
         self::assertStringNotContainsString('10.0.0.5', (string) $status['error']);

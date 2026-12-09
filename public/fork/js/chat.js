@@ -40,6 +40,7 @@
         streamUrl: root.getAttribute('data-stream-url'),
         sendUrl: root.getAttribute('data-send-url'),
         applyUrl: root.getAttribute('data-apply-url'),
+        statusUrl: root.getAttribute('data-status-url'),
         streaming: '1' === root.getAttribute('data-stream'),
         csrf: root.getAttribute('data-csrf'),
         start: root.getAttribute('data-start') || '',
@@ -56,8 +57,13 @@
     var hint = root.querySelector('.fk-chat__hint');
     var clear = root.querySelector('.fk-chat__clear');
     var close = root.querySelector('.fk-chat__close');
+    var modelName = root.querySelector('.fk-chat__model-name');
+    var modelSelect = root.querySelector('.fk-chat__model-select');
 
     var STORAGE_KEY = 'fork-chat-transcript';
+    var MODEL_KEY = 'fork-chat-model';
+    var STATUS_EVERY = 30000;
+    var statusTimer = null;
     var history = [];
     var busy = false;
 
@@ -308,6 +314,9 @@
 
     function payload(message) {
         var body = {message: message, history: history.slice(0, -1)};
+        if (!modelSelect.hidden && '' !== modelSelect.value) {
+            body.model = modelSelect.value;
+        }
         if ('' !== config.start && '' !== config.end) {
             body.context = {start: config.start, end: config.end};
         }
@@ -525,6 +534,7 @@
                 } else if ('error' === name) {
                     element.className = 'fk-chat__msg fk-chat__msg--error';
                     element.textContent = data.message;
+                    refreshStatus();
                 }
             };
 
@@ -544,6 +554,7 @@
         }).catch(function (error) {
             element.className = 'fk-chat__msg fk-chat__msg--error';
             element.textContent = error.message || 'The request failed.';
+            refreshStatus();
         });
     }
 
@@ -568,6 +579,7 @@
         }).catch(function (error) {
             element.className = 'fk-chat__msg fk-chat__msg--error';
             element.textContent = error.message || 'The request failed.';
+            refreshStatus();
         });
     }
 
@@ -587,12 +599,109 @@
         });
     }
 
+    /* ------------------------------------------------------------ model status */
+
+    /*
+     * The header's status dot. The server holds one model at a time and the chat follows it, so
+     * this mostly answers "is it up, and what is loaded". root's data-llm carries the state for the
+     * stylesheet: ok (green), warn (reachable but the model is not loaded), down (unreachable).
+     */
+    function storedModel() {
+        try {
+            return window.localStorage.getItem(MODEL_KEY);
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function storeModel(value) {
+        try {
+            if (null === value) {
+                window.localStorage.removeItem(MODEL_KEY);
+            } else {
+                window.localStorage.setItem(MODEL_KEY, value);
+            }
+        } catch (e) {
+            // Private window or blocked storage: the choice just lasts until the page reloads.
+        }
+    }
+
+    function renderStatus(data) {
+        var state = 'down';
+        var label = 'LLM offline';
+        var title = data.error || '';
+        if (data.connected && data.model_loaded) {
+            state = 'ok';
+            label = data.model;
+            title = 'Connected to the language model';
+        } else if (data.connected) {
+            state = 'warn';
+            // Status first: at phone width the label is cut with an ellipsis, and the model name
+            // is the part that can go.
+            label = null === data.model ? 'No model loaded' : 'Not loaded: ' + data.model;
+            title = null === data.model ? 'The language-model server answers, but has no model loaded' : data.model + ' is not loaded on the language-model server';
+        }
+        root.setAttribute('data-llm', state);
+        modelName.textContent = label;
+        modelName.title = title;
+
+        var models = data.models || [];
+        var pick = data.connected && !data.pinned && models.length > 1;
+        modelSelect.hidden = !pick;
+        modelName.hidden = pick;
+        if (!pick) {
+            return;
+        }
+        var stored = storedModel();
+        if (null !== stored && -1 === models.indexOf(stored)) {
+            storeModel(null);
+            stored = null;
+        }
+        while (modelSelect.firstChild) {
+            modelSelect.removeChild(modelSelect.firstChild);
+        }
+        models.forEach(function (id) {
+            modelSelect.appendChild(new Option(id, id));
+        });
+        modelSelect.value = null === stored ? data.model : stored;
+    }
+
+    function refreshStatus() {
+        if (!config.statusUrl) {
+            return;
+        }
+        fetch(config.statusUrl, {headers: {Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest'}, credentials: 'same-origin'})
+            .then(function (response) {
+                if (!response.ok) {
+                    throw new Error('HTTP ' + response.status);
+                }
+
+                return response.json();
+            })
+            .then(function (json) {
+                renderStatus(json.data);
+            })
+            .catch(function () {
+                renderStatus({connected: false, models: [], model: null, error: 'status check failed'});
+            });
+    }
+
+    modelSelect.addEventListener('change', function () {
+        storeModel(modelSelect.value);
+    });
+
     /* ------------------------------------------------------------------ wiring */
 
     function open(show) {
         panel.hidden = !show;
         launcher.setAttribute('aria-expanded', show ? 'true' : 'false');
+        if (null !== statusTimer) {
+            window.clearInterval(statusTimer);
+            statusTimer = null;
+        }
         if (show) {
+            refreshStatus();
+            statusTimer = window.setInterval(refreshStatus, STATUS_EVERY);
             input.focus();
             scroll();
         }

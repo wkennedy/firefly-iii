@@ -50,7 +50,7 @@ use function Safe\preg_replace;
 /**
  * Class Steam.
  */
-final class Steam
+class Steam // FORK: not final — FireflyIII\Fork\Support\Steam extends it to fix floatalize()
 {
     /**
      * Calls accountsBalancesOptimized for the given accounts and makes sure that inclusive is set to false, so it

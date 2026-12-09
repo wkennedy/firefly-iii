@@ -45,9 +45,9 @@ final class AccountFactory extends UpstreamFactory
     public function create(array $data): Account
     {
         if (null !== $this->forkUser && PayeeAliaser::enabled()) {
-            $type = $this->getAccountType($data);
-            if ($type instanceof AccountType && array_key_exists('name', $data)) {
-                $data['name'] = app(PayeeAliaser::class)->resolve((int) $this->forkUser->user_group_id, $type->type, (string) $data['name']);
+            $type = $this->accountTypeOf($data);
+            if (null !== $type && array_key_exists('name', $data)) {
+                $data['name'] = app(PayeeAliaser::class)->resolve((int) $this->forkUser->user_group_id, $type, (string) $data['name']);
             }
         }
 
@@ -69,5 +69,30 @@ final class AccountFactory extends UpstreamFactory
     {
         parent::setUser($user);
         $this->forkUser = $user;
+    }
+
+    /**
+     * The account type name create() will use, resolved the way upstream's (now private)
+     * getAccountType() does: by id, by type name, or by identifier ("expense" → Expense account).
+     * Null when nothing matches; parent::create() then raises upstream's own error.
+     *
+     * @param array<string, mixed> $data
+     */
+    private function accountTypeOf(array $data): null|string
+    {
+        $id   = (int) ($data['account_type_id'] ?? 0);
+        $name = $data['account_type_name'] ?? null;
+        $type = null;
+        if ($id > 0) {
+            $type = AccountType::find($id);
+        }
+        if (is_string($name)) {
+            $types = (array) (config(sprintf('firefly.accountTypeByIdentifier.%s', $name)) ?? []);
+            $type  = AccountType::query()->where('type', $name)->first()
+                ?? AccountType::query()->whereIn('type', [] === $types ? [$name] : $types)->first()
+                ?? $type;
+        }
+
+        return $type instanceof AccountType ? $type->type : null;
     }
 }

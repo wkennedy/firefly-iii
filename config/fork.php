@@ -75,6 +75,9 @@ return [
     // .fork/CHAT-DESIGN.md.
     'chat'            => (bool) env('FORK_CHAT', false),
     'chat_llm_url'    => (string) env('FORK_CHAT_LLM_URL', ''),
+    // API key for the model server, sent as "Authorization: Bearer …" (LM Studio's "require
+    // authentication" token). Empty sends no header. Keep it in a secret, not in an env file.
+    'chat_llm_key'    => (string) env('FORK_CHAT_LLM_KEY', ''),
     // Empty: use whichever model the server has loaded (asked at {url}/models, cached
     // chat_status_ttl seconds). A name pins it and the server is not asked.
     'chat_model'      => (string) env('FORK_CHAT_MODEL', ''),

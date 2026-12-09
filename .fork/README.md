@@ -56,7 +56,9 @@ The only fork markup on upstream's pages is the chat widget (`FORK_CHAT`, off by
 `public/fork/css/chat.css` (styled from Bootstrap 5.3's CSS variables, so it follows the v3 light/dark theme) and
 `public/fork/js/chat.js` with the page's CSP nonce. The chat uses whichever model the LLM server has loaded
 (read from `{FORK_CHAT_LLM_URL}/models`, cached `FORK_CHAT_STATUS_TTL` seconds) unless `FORK_CHAT_MODEL` pins a
-name; a dot in the panel header shows whether the server answers and which model is in use (`GET /fork/chat/status`). The v1 CSS/Chart.js overlay (`FORK_UI_OVERLAY`) was dropped
+name; a dot in the panel header shows whether the server answers and which model is in use (`GET /fork/chat/status`).
+If the server requires an API key (LM Studio's "require authentication"), put it in `FORK_CHAT_LLM_KEY` from a
+secret; it is sent as a Bearer token on both the model list and the completions. The v1 CSS/Chart.js overlay (`FORK_UI_OVERLAY`) was dropped
 when upstream v6.7.9 removed the Twig layout.
 
 ## MCP server

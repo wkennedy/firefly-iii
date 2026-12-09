@@ -50,6 +50,17 @@ final class LmStudioClientTest extends TestCase
     /** @var list<array{request: \Psr\Http\Message\RequestInterface}> */
     private array $sent = [];
 
+    public function testCompletionsCarryTheApiKey(): void
+    {
+        config(['fork.chat_llm_key' => 'lm-key-123']);
+        $client = $this->client($this->catalog([$this->models('m')]), [
+            new Response(200, [], (string) json_encode(['choices' => [['message' => ['content' => 'hi']]]]))
+        ]);
+        $client->complete([['role' => 'user', 'content' => 'x']], []);
+
+        self::assertSame('Bearer lm-key-123', $this->sent[0]['request']->getHeaderLine('Authorization'));
+    }
+
     public function testFailedCompletionForgetsTheCachedStatus(): void
     {
         $catalog = $this->catalog([$this->models('a'), $this->models('b')]);
@@ -93,6 +104,7 @@ final class LmStudioClientTest extends TestCase
         self::assertCount(1, $this->sent);
         $body = json_decode((string) $this->sent[0]['request']->getBody(), true);
         self::assertSame('loaded-model', $body['model']);
+        self::assertFalse($this->sent[0]['request']->hasHeader('Authorization'), 'no key configured, no header');
     }
 
     protected function setUp(): void

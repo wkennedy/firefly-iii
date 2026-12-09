@@ -28,6 +28,7 @@ use FireflyIII\Fork\Chat\ModelCatalog;
 use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Middleware;
 use GuzzleHttp\Psr7\Response;
 
 /**
@@ -56,12 +57,27 @@ trait FakesModelServer
         );
     }
 
+    /**
+     * Like catalog(), but every request it makes is appended to $sent (Guzzle history entries).
+     *
+     * @param list<mixed>                    $responses
+     * @param array<int, array<string, mixed>> $sent
+     */
+    private function recordingCatalog(array $responses, array &$sent): ModelCatalog
+    {
+        $stack = HandlerStack::create(new MockHandler($responses));
+        $stack->push(Middleware::history($sent));
+
+        return new ModelCatalog(new Client(['handler' => $stack]));
+    }
+
     private function useModelServer(): void
     {
         config([
             'cache.default'        => 'array',
             'fork.chat_llm_url'    => 'http://10.0.0.5:1234/v1',
             'fork.chat_model'      => '',
+            'fork.chat_llm_key'    => '',
             'fork.chat_status_ttl' => 30
         ]);
     }

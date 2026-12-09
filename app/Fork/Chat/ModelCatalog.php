@@ -48,6 +48,20 @@ final class ModelCatalog
         private readonly Client $client
     ) {}
 
+    /**
+     * The Authorization header for the model server, when FORK_CHAT_LLM_KEY is set (LM Studio's
+     * "require authentication" API tokens, or any OpenAI-compatible server's key). Shared with
+     * LmStudioClient so the model list and the completions authenticate the same way.
+     *
+     * @return array<string, string>
+     */
+    public function authorization(): array
+    {
+        $key = trim((string) config('fork.chat_llm_key'));
+
+        return '' === $key ? [] : ['Authorization' => sprintf('Bearer %s', $key)];
+    }
+
     public function choose(null|string $requested): void
     {
         $this->requested = $requested;
@@ -125,7 +139,7 @@ final class ModelCatalog
             $response = $this->client->get(sprintf('%s/models', $url), [
                 'timeout'         => self::LOOKUP_TIMEOUT,
                 'connect_timeout' => self::LOOKUP_TIMEOUT,
-                'headers'         => ['Accept' => 'application/json']
+                'headers'         => ['Accept' => 'application/json'] + $this->authorization()
             ]);
         } catch (ConnectException $e) {
             // The error goes to every logged-in user's status dot, so it names no host, port or
@@ -136,6 +150,10 @@ final class ModelCatalog
         } catch (GuzzleException $e) {
             Log::warning(sprintf('fork.chat: model list unavailable: %s', $e->getMessage()));
             $code = $e instanceof RequestException ? $e->getResponse()?->getStatusCode() : null;
+
+            if (401 === $code || 403 === $code) {
+                return ['models' => [], 'error' => sprintf('model server refused the request (HTTP %d): check FORK_CHAT_LLM_KEY', $code)];
+            }
 
             return ['models' => [], 'error' => null === $code ? 'model server returned an error' : sprintf('model server returned HTTP %d', $code)];
         }

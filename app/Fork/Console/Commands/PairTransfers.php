@@ -52,9 +52,10 @@ final class PairTransfers extends Command
             return self::SUCCESS;
         }
         $sinceOption = $this->option('since');
-        $since       = null !== $sinceOption && '' !== $sinceOption
-            ? Carbon::createFromFormat('Y-m-d', (string) $sinceOption, config('app.timezone'))
-            : Carbon::now(config('app.timezone'))->subDays(90);
+        $since =
+            null !== $sinceOption && '' !== $sinceOption
+                ? Carbon::createFromFormat('Y-m-d', (string) $sinceOption, config('app.timezone'))
+                : Carbon::now(config('app.timezone'))->subDays(90);
         if (!$since instanceof Carbon) {
             $this->friendlyError(sprintf('"%s" is not a valid YYYY-MM-DD date.', (string) $sinceOption));
 

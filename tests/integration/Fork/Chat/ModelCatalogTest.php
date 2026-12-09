@@ -59,6 +59,15 @@ final class ModelCatalogTest extends TestCase
         self::assertSame('b', $catalog->status()['model'], 'the fresh answer replaced the cached one');
     }
 
+    public function testARejectedKeySaysWhichSettingToCheck(): void
+    {
+        $refused = new Response(401, [], '{"error":{"message":"Not authenticated"}}');
+        $status  = $this->catalog([$refused])->status();
+
+        self::assertFalse($status['connected']);
+        self::assertStringContainsString('FORK_CHAT_LLM_KEY', (string) $status['error']);
+    }
+
     public function testChoosesARequestedModelOnlyFromTheLiveList(): void
     {
         $catalog = $this->catalog([$this->models('a', 'b')]);
@@ -153,6 +162,23 @@ final class ModelCatalogTest extends TestCase
         self::assertSame('a', $catalog->status()['model'], 'second call is served from the cache');
         $catalog->forget();
         self::assertSame('b', $catalog->status()['model']);
+    }
+
+    public function testSendsNoAuthorizationWithoutAKey(): void
+    {
+        $sent = [];
+        $this->recordingCatalog([$this->models('a')], $sent)->status();
+
+        self::assertFalse($sent[0]['request']->hasHeader('Authorization'));
+    }
+
+    public function testSendsTheApiKeyWhenOneIsSet(): void
+    {
+        config(['fork.chat_llm_key' => 'lm-key-123']);
+        $sent = [];
+        $this->recordingCatalog([$this->models('a')], $sent)->status();
+
+        self::assertSame('Bearer lm-key-123', $sent[0]['request']->getHeaderLine('Authorization'));
     }
 
     public function testStatusReportsTheLoadedModel(): void

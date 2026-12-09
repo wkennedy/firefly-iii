@@ -55,10 +55,10 @@ final class ForkPayeeAlias extends Model
         $pattern = trim((string) $this->pattern);
 
         return match ((string) $this->match_type) {
-            self::EXACT => 0 === strcasecmp($name, $pattern),
+            self::EXACT  => 0 === strcasecmp($name, $pattern),
             self::PREFIX => '' !== $pattern && 0 === stripos($name, $pattern),
-            self::REGEX => 1 === preg_match(self::regex($pattern), $name),
-            default => false
+            self::REGEX  => 1 === preg_match(self::regex($pattern), $name),
+            default      => false
         };
     }
 

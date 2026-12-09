@@ -201,7 +201,8 @@ final class LmStudioClient implements ChatCompletionClient
                 'json'    => $payload,
                 'stream'  => $stream,
                 'timeout' => (int) config('fork.chat_timeout'),
-                'headers' => ['Content-Type' => 'application/json', 'Accept' => $stream ? 'text/event-stream' : 'application/json']
+                'headers' =>
+                    ['Content-Type' => 'application/json', 'Accept' => $stream ? 'text/event-stream' : 'application/json'] + $this->catalog->authorization()
             ]);
         } catch (ConnectException $e) {
             throw new ChatException(sprintf('cannot reach the model at %s (%s)', $url, $e->getMessage()));

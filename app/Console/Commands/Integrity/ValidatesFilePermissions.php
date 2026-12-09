@@ -27,8 +27,9 @@ namespace FireflyIII\Console\Commands\Integrity;
 use FireflyIII\Console\Commands\ShowsFriendlyMessages;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
+use Override;
 
-class ValidatesFilePermissions extends Command
+final class ValidatesFilePermissions extends Command
 {
     use ShowsFriendlyMessages;
 
@@ -37,6 +38,7 @@ class ValidatesFilePermissions extends Command
      *
      * @var string
      */
+    #[Override]
     protected $description = 'Command description';
 
     /**
@@ -44,6 +46,7 @@ class ValidatesFilePermissions extends Command
      *
      * @var string
      */
+    #[Override]
     protected $signature   = 'integrity:file-permissions';
 
     /**
@@ -67,13 +70,16 @@ class ValidatesFilePermissions extends Command
                 continue;
             }
             Log::debug('It is a directory!');
-            if (!is_writable($directory)) {
+            $isWriteable = is_writable($directory);
+            if (!$isWriteable) {
                 $message = sprintf('Directory "%s" is not writeable. Uploading attachments may fail silently.', $directory);
                 $this->friendlyError($message);
                 Log::error($message);
                 $errors  = true;
             }
-            Log::debug('It is writeable!');
+            if ($isWriteable) {
+                Log::debug('It is writeable!');
+            }
             Log::debug(sprintf('Done processing %s', $directory));
         }
         Log::debug('Done with loop.');

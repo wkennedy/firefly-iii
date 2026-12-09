@@ -36,8 +36,9 @@ use FireflyIII\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
+use Override;
 
-class BudgetLimitEnrichment implements EnrichmentInterface
+final class BudgetLimitEnrichment implements EnrichmentInterface
 {
     private Collection $collection;
     private readonly bool $convertToPrimary;
@@ -58,6 +59,7 @@ class BudgetLimitEnrichment implements EnrichmentInterface
         $this->primaryCurrency  = Amount::getPrimaryCurrency();
     }
 
+    #[Override]
     public function enrich(Collection $collection): Collection
     {
         $this->collection = $collection;
@@ -71,6 +73,7 @@ class BudgetLimitEnrichment implements EnrichmentInterface
         return $this->collection;
     }
 
+    #[Override]
     public function enrichSingle(array|Model $model): array|Model
     {
         Log::debug(__METHOD__);
@@ -80,11 +83,13 @@ class BudgetLimitEnrichment implements EnrichmentInterface
         return $collection->first();
     }
 
+    #[Override]
     public function setUser(User $user): void
     {
         $this->user = $user;
     }
 
+    #[Override]
     public function setUserGroup(UserGroup $userGroup): void {}
 
     private function appendCollectedData(): void
@@ -148,11 +153,7 @@ class BudgetLimitEnrichment implements EnrichmentInterface
     private function collectCurrencies(): void
     {
         $this->currencies[$this->primaryCurrency->id] = $this->primaryCurrency;
-        $currencies                                   = TransactionCurrency::query()
-            ->whereIn('id', $this->currencyIds)
-            ->whereNot('id', $this->primaryCurrency->id)
-            ->get()
-        ;
+        $currencies                                   = TransactionCurrency::query()->whereIn('id', $this->currencyIds)->whereNot('id', $this->primaryCurrency->id)->get();
         foreach ($currencies as $currency) {
             $this->currencies[(int) $currency->id] = $currency;
         }
@@ -205,10 +206,15 @@ class BudgetLimitEnrichment implements EnrichmentInterface
 
     private function stringifyIds(): void
     {
-        $this->expenses = array_map(static fn ($first): array => array_map(static function (array $second): array {
+        $this->expenses   = array_map(static fn ($first): array => array_map(static function (array $second): array {
             $second['currency_id'] = (string) ($second['currency_id'] ?? 0);
 
             return $second;
         }, $first), $this->expenses);
+        $this->pcExpenses = array_map(static fn ($first): array => array_map(static function (array $second): array {
+            $second['currency_id'] = (string) ($second['currency_id'] ?? 0);
+
+            return $second;
+        }, $first), $this->pcExpenses);
     }
 }

@@ -27,16 +27,18 @@ use FireflyIII\Models\Budget;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
+use Override;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Class BudgetList.
  */
-class BudgetList implements BinderInterface
+final class BudgetList implements BinderInterface
 {
     /**
      * @throws NotFoundHttpException
      */
+    #[Override]
     public static function routeBinder(string $value, Route $route): Collection
     {
         if (auth()->check()) {
@@ -49,6 +51,7 @@ class BudgetList implements BinderInterface
                 throw new NotFoundHttpException();
             }
             $list       = array_unique(array_map(\intval(...), explode(',', $value)));
+            $list       = array_map(fn (int $n): int => clamp($n, 0, 2_147_483_646), $list);
 
             /** @var Collection $collection */
             $collection = auth()->user()->budgets()->where('active', true)->whereIn('id', $list)->get();

@@ -30,8 +30,10 @@ use FireflyIII\Exceptions\FireflyException;
 use FireflyIII\Models\Account;
 use FireflyIII\Models\AccountType;
 use FireflyIII\Models\Location;
+use FireflyIII\Models\ObjectGroup;
 use FireflyIII\Models\UserGroup;
 use FireflyIII\Repositories\Account\AccountRepositoryInterface;
+use FireflyIII\Repositories\ObjectGroup\CreatesObjectGroups;
 use FireflyIII\Services\Internal\Support\AccountServiceTrait;
 use FireflyIII\Support\Facades\Preferences;
 use FireflyIII\Support\Facades\Steam;
@@ -42,9 +44,10 @@ use Illuminate\Support\Facades\Log;
  * Class AccountUpdateService
  * TODO this service is messy and convoluted.
  */
-class AccountUpdateService
+final class AccountUpdateService
 {
     use AccountServiceTrait;
+    use CreatesObjectGroups;
 
     protected AccountRepositoryInterface $accountRepository;
     protected array $validAssetFields;
@@ -122,6 +125,36 @@ class AccountUpdateService
         // update preferences if inactive:
         $this->updatePreferences($account);
 
+        $objectGroupTitle          = null;
+        $objectGroupId             = null;
+        if (array_key_exists('object_group_title', $data)) {
+            if (null !== $data['object_group_title']) {
+                $objectGroupTitle = (string) $data['object_group_title'];
+                if ('' !== $objectGroupTitle) {
+                    $objectGroup = $this->findOrCreateObjectGroup($objectGroupTitle);
+                    if ($objectGroup instanceof ObjectGroup) {
+                        $account->objectGroups()->sync([$objectGroup->id]);
+                    }
+                }
+            }
+        }
+        // try also with ID
+        if (array_key_exists('object_group_id', $data)) {
+            if (null !== $data['object_group_id']) {
+                $objectGroupId = (int) $data['object_group_id'];
+                if (0 !== $objectGroupId) {
+                    $objectGroup = $this->findObjectGroupById($objectGroupId);
+                    if ($objectGroup instanceof ObjectGroup) {
+                        $account->objectGroups()->sync([$objectGroup->id]);
+                    }
+                }
+            }
+        }
+        if ('' === $objectGroupTitle || 0 === $objectGroupId) {
+            $account->objectGroups()->detach();
+        }
+        $account->save();
+
         event(new UpdatedExistingAccount($account, $oldData));
 
         return $account;
@@ -186,7 +219,12 @@ class AccountUpdateService
 
     private function getAccountType(string $type): AccountType
     {
-        return AccountType::whereType(ucfirst($type))->first();
+        $res = AccountType::whereType(ucfirst($type))->first();
+        if (null === $res) {
+            throw new FireflyException(sprintf('Account type "%s" not found.', $type));
+        }
+
+        return $res;
     }
 
     private function getTypeIds(array $array): array

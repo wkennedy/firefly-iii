@@ -34,18 +34,22 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Override;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 #[ObservedBy([DeletedCategoryObserver::class])]
-class Category extends Model
+final class Category extends Model
 {
     use ReturnsIntegerIdTrait;
     use ReturnsIntegerUserIdTrait;
     use SoftDeletes;
 
+    #[Override]
     protected $fillable = ['user_id', 'user_group_id', 'name', 'color'];
 
+    #[Override]
     protected $hidden   = ['encrypted'];
 
     /**
@@ -59,7 +63,7 @@ class Category extends Model
             $value = (int) $value->id;
         }
         if (auth()->check()) {
-            $categoryId = (int) $value;
+            $categoryId = clamp((int) $value, 0, 2_147_483_646);
 
             /** @var User $user */
             $user       = auth()->user();
@@ -89,6 +93,11 @@ class Category extends Model
         return $this->morphMany(Note::class, 'noteable');
     }
 
+    public function objectGroups(): MorphToMany
+    {
+        return $this->morphToMany(ObjectGroup::class, 'object_groupable');
+    }
+
     public function primaryPeriodStatistics(): MorphMany
     {
         return $this->morphMany(PeriodStatistic::class, 'primary_statable');
@@ -109,6 +118,7 @@ class Category extends Model
         return $this->belongsTo(User::class);
     }
 
+    #[Override]
     protected function casts(): array
     {
         return [

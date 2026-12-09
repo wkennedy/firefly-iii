@@ -26,13 +26,10 @@ namespace FireflyIII\Events\Model\TransactionGroup;
 
 use FireflyIII\Events\Event;
 
-class UserRequestedBatchProcessing extends Event
+final class UserRequestedBatchProcessing extends Event
 {
-    public TransactionGroupEventObjects $objects;
-
     public function __construct(
-        public TransactionGroupEventFlags $flags
-    ) {
-        $this->objects = new TransactionGroupEventObjects();
-    }
+        public TransactionGroupEventFlags $flags,
+        public TransactionGroupEventObjects $objects
+    ) {}
 }

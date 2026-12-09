@@ -41,6 +41,7 @@ use FireflyIII\Support\Http\Api\ExchangeRateConverter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Override;
 
 /**
  * Class AccountController
@@ -51,6 +52,7 @@ final class AccountController extends Controller
     use CleansChartData;
     use CollectsAccountsFromFilter;
 
+    #[Override]
     protected array $acceptedRoles = [UserRoleEnum::READ_ONLY];
 
     private array $chartData       = [];
@@ -78,7 +80,7 @@ final class AccountController extends Controller
     public function overview(ChartRequest $request): JsonResponse
     {
         $queryParameters = $request->getParameters();
-        $accounts        = $this->getAccountListForGroup($queryParameters);
+        $accounts        = $this->getAccountList($queryParameters);
 
         // move date to end of day
         $queryParameters['start']->startOfDay();

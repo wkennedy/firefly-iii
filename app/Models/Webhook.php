@@ -38,28 +38,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Override;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 #[ObservedBy([DeletedWebhookObserver::class])]
-class Webhook extends Model
+final class Webhook extends Model
 {
     use ReturnsIntegerIdTrait;
     use ReturnsIntegerUserIdTrait;
     use SoftDeletes;
-
-    protected function casts(): array
-    {
-        return [
-            'active'        => 'boolean',
-            'trigger'       => 'integer',
-            'response'      => 'integer',
-            'delivery'      => 'integer',
-            'user_id'       => 'integer',
-            'user_group_id' => 'integer',
-        ];
-    }
-
-    protected $fillable = ['active', 'trigger', 'response', 'delivery', 'user_id', 'user_group_id', 'url', 'title', 'secret'];
 
     public static function getDeliveries(): array
     {
@@ -71,6 +58,9 @@ class Webhook extends Model
 
         return $array;
     }
+
+    #[Override]
+    protected $fillable = ['active', 'trigger', 'response', 'delivery', 'user_id', 'user_group_id', 'url', 'title', 'secret'];
 
     public static function getDeliveriesForValidation(): array
     {
@@ -141,7 +131,7 @@ class Webhook extends Model
             if ($value instanceof self) {
                 $value = (int) $value->id;
             }
-            $webhookId = (int) $value;
+            $webhookId = clamp((int) $value, 0, 2_147_483_646);
 
             /** @var User $user */
             $user      = auth()->user();
@@ -179,5 +169,18 @@ class Webhook extends Model
     public function webhookTriggers(): BelongsToMany
     {
         return $this->belongsToMany(WebhookTrigger::class);
+    }
+
+    #[Override]
+    protected function casts(): array
+    {
+        return [
+            'active'        => 'boolean',
+            'trigger'       => 'integer',
+            'response'      => 'integer',
+            'delivery'      => 'integer',
+            'user_id'       => 'integer',
+            'user_group_id' => 'integer',
+        ];
     }
 }

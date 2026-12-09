@@ -36,7 +36,7 @@ use Illuminate\Support\Facades\Log;
 /**
  * Class StoreRequest
  */
-class StoreRequest extends FormRequest
+final class StoreRequest extends FormRequest
 {
     use ChecksLogin;
     use ConvertsDataTypes;
@@ -97,6 +97,7 @@ class StoreRequest extends FormRequest
 
             // webhooks
             'fire_webhooks'      => [new IsBoolean()],
+            'order'              => ['numeric', 'nullable', 'min:0', 'max:16777216'],
         ];
     }
 

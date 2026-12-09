@@ -36,7 +36,7 @@ use Illuminate\Support\Facades\Log;
 /**
  * Class StoreRequest
  */
-class StoreRequest extends FormRequest
+final class StoreRequest extends FormRequest
 {
     use ChecksLogin;
     use ConvertsDataTypes;
@@ -96,6 +96,7 @@ class StoreRequest extends FormRequest
             'strict'                     => [new IsBoolean()],
             'stop_processing'            => [new IsBoolean()],
             'active'                     => [new IsBoolean()],
+            'order'                      => ['numeric', 'nullable', 'min:0', 'max:16777216'],
         ];
     }
 
@@ -118,7 +119,7 @@ class StoreRequest extends FormRequest
     /**
      * Adds an error to the validator when there are no repetitions in the array of data.
      */
-    protected function atLeastOneAction(Validator $validator): void
+    private function atLeastOneAction(Validator $validator): void
     {
         $data    = $validator->getData();
         $actions = $data['actions'] ?? [];
@@ -131,7 +132,7 @@ class StoreRequest extends FormRequest
     /**
      * Adds an error to the validator when there are no ACTIVE actions in the array of data.
      */
-    protected function atLeastOneActiveAction(Validator $validator): void
+    private function atLeastOneActiveAction(Validator $validator): void
     {
         $data          = $validator->getData();
 
@@ -160,7 +161,7 @@ class StoreRequest extends FormRequest
     /**
      * Adds an error to the validator when there are no ACTIVE triggers in the array of data.
      */
-    protected function atLeastOneActiveTrigger(Validator $validator): void
+    private function atLeastOneActiveTrigger(Validator $validator): void
     {
         $data          = $validator->getData();
 
@@ -189,7 +190,7 @@ class StoreRequest extends FormRequest
     /**
      * Adds an error to the validator when there are no triggers in the array of data.
      */
-    protected function atLeastOneTrigger(Validator $validator): void
+    private function atLeastOneTrigger(Validator $validator): void
     {
         $data     = $validator->getData();
         $triggers = $data['triggers'] ?? [];

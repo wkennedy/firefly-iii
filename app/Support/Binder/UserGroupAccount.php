@@ -26,23 +26,25 @@ namespace FireflyIII\Support\Binder;
 use FireflyIII\Models\Account;
 use FireflyIII\User;
 use Illuminate\Routing\Route;
+use Override;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Class UserGroupAccount.
  */
-class UserGroupAccount implements BinderInterface
+final class UserGroupAccount implements BinderInterface
 {
     /**
      * @throws NotFoundHttpException
      */
+    #[Override]
     public static function routeBinder(string $value, Route $route): Account
     {
         if (auth()->check()) {
             /** @var User $user */
             $user    = auth()->user();
             $account = Account::query()
-                ->where('id', (int) $value)
+                ->where('id', clamp((int) $value, 0, 2_147_483_646))
                 ->where('user_group_id', $user->user_group_id)
                 ->first()
             ;

@@ -37,7 +37,7 @@ use Illuminate\Support\Facades\Log;
 /**
  * Class UpdateRequest
  */
-class UpdateRequest extends FormRequest
+final class UpdateRequest extends FormRequest
 {
     use ChecksLogin;
     use ConvertsDataTypes;
@@ -106,7 +106,7 @@ class UpdateRequest extends FormRequest
             'strict'                     => [new IsBoolean()],
             'stop_processing'            => [new IsBoolean()],
             'active'                     => [new IsBoolean()],
-            'order'                      => ['numeric', 'min:1', 'max:2048'],
+            'order'                      => ['numeric', 'nullable', 'min:0', 'max:16777216'],
         ];
     }
 
@@ -129,7 +129,7 @@ class UpdateRequest extends FormRequest
     /**
      * Adds an error to the validator when there are no repetitions in the array of data.
      */
-    protected function atLeastOneAction(Validator $validator): void
+    private function atLeastOneAction(Validator $validator): void
     {
         $data    = $validator->getData();
         $actions = $data['actions'] ?? null;
@@ -142,7 +142,7 @@ class UpdateRequest extends FormRequest
     /**
      * Adds an error to the validator when there are no repetitions in the array of data.
      */
-    protected function atLeastOneTrigger(Validator $validator): void
+    private function atLeastOneTrigger(Validator $validator): void
     {
         $data     = $validator->getData();
         $triggers = $data['triggers'] ?? null;
@@ -155,7 +155,7 @@ class UpdateRequest extends FormRequest
     /**
      * Adds an error to the validator when there are no repetitions in the array of data.
      */
-    protected function atLeastOneValidAction(Validator $validator): void
+    private function atLeastOneValidAction(Validator $validator): void
     {
         $data          = $validator->getData();
         $actions       = $data['actions'] ?? [];
@@ -183,7 +183,7 @@ class UpdateRequest extends FormRequest
     /**
      * Adds an error to the validator when there are no repetitions in the array of data.
      */
-    protected function atLeastOneValidTrigger(Validator $validator): void
+    private function atLeastOneValidTrigger(Validator $validator): void
     {
         $data          = $validator->getData();
         $triggers      = $data['triggers'] ?? [];
@@ -219,7 +219,7 @@ class UpdateRequest extends FormRequest
                 $return[] = [
                     'type'            => $action['type'],
                     'value'           => $action['value'],
-                    'active'          => $this->convertBoolean((string) ($action['active'] ?? 'false')),
+                    'active'          => $this->convertBoolean((string) ($action['active'] ?? 'true')),
                     'stop_processing' => $this->convertBoolean((string) ($action['stop_processing'] ?? 'false')),
                 ];
             }

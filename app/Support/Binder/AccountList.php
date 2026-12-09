@@ -27,16 +27,18 @@ use FireflyIII\Enums\AccountTypeEnum;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
+use Override;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Class AccountList.
  */
-class AccountList implements BinderInterface
+final class AccountList implements BinderInterface
 {
     /**
      * @throws NotFoundHttpException
      */
+    #[Override]
     public static function routeBinder(string $value, Route $route): Collection
     {
         if (auth()->check()) {
@@ -61,6 +63,8 @@ class AccountList implements BinderInterface
             if ('allAssetAccounts' !== $value) {
                 $incoming   = array_map(\intval(...), explode(',', $value));
                 $list       = array_merge(array_unique($incoming), [0]);
+
+                $list       = array_map(fn (int $n): int => clamp($n, 0, 2_147_483_646), $list);
 
                 /** @var Collection $collection */
                 $collection = auth()

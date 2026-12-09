@@ -27,13 +27,15 @@ use FireflyIII\Models\Tag;
 use FireflyIII\Repositories\Tag\TagRepositoryInterface;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Log;
+use Override;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Class TagOrId.
  */
-class TagOrId implements BinderInterface
+final class TagOrId implements BinderInterface
 {
+    #[Override]
     public static function routeBinder(string $value, Route $route): Tag
     {
         if (auth()->check()) {
@@ -43,7 +45,7 @@ class TagOrId implements BinderInterface
 
             $result     = $repository->findByTag($value);
             if (null === $result) {
-                $result = $repository->find((int) $value);
+                $result = $repository->find(clamp((int) $value, 0, 2_147_483_646));
             }
             if (null !== $result) {
                 return $result;

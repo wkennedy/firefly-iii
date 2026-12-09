@@ -31,24 +31,26 @@ use FireflyIII\Models\Attachment;
 use FireflyIII\Models\Note;
 use FireflyIII\Support\Repositories\UserGroup\UserGroupInterface;
 use FireflyIII\Support\Repositories\UserGroup\UserGroupTrait;
+use FireflyIII\Support\System\SafeDecrypter;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use League\Flysystem\UnableToDeleteFile;
 use LogicException;
+use Override;
 
 /**
  * Class AttachmentRepository.
  */
-class AttachmentRepository implements AttachmentRepositoryInterface, UserGroupInterface
+final class AttachmentRepository implements AttachmentRepositoryInterface, UserGroupInterface
 {
     use UserGroupTrait;
 
     /**
      * @throws Exception
      */
+    #[Override]
     public function destroy(Attachment $attachment): bool
     {
         /** @var AttachmentHelperInterface $helper */
@@ -66,6 +68,7 @@ class AttachmentRepository implements AttachmentRepositoryInterface, UserGroupIn
         return true;
     }
 
+    #[Override]
     public function exists(Attachment $attachment): bool
     {
         /** @var Storage $disk */
@@ -74,11 +77,13 @@ class AttachmentRepository implements AttachmentRepositoryInterface, UserGroupIn
         return $disk->exists($attachment->fileName());
     }
 
+    #[Override]
     public function get(): Collection
     {
         return $this->user->attachments()->get();
     }
 
+    #[Override]
     public function getContent(Attachment $attachment): string
     {
         // create a disk.
@@ -90,7 +95,7 @@ class AttachmentRepository implements AttachmentRepositoryInterface, UserGroupIn
             $encryptedContent = (string) $disk->get($file);
 
             try {
-                $unencryptedContent = Crypt::decrypt($encryptedContent); // verified
+                $unencryptedContent = SafeDecrypter::decryptString($encryptedContent); // verified
             } catch (DecryptException $e) {
                 Log::debug(sprintf('Could not decrypt attachment #%d but this is fine: %s', $attachment->id, $e->getMessage()));
                 $unencryptedContent = $encryptedContent;
@@ -103,6 +108,7 @@ class AttachmentRepository implements AttachmentRepositoryInterface, UserGroupIn
     /**
      * Get attachment note text or empty string.
      */
+    #[Override]
     public function getNoteText(Attachment $attachment): ?string
     {
         $note = $attachment->notes()->first();
@@ -116,19 +122,17 @@ class AttachmentRepository implements AttachmentRepositoryInterface, UserGroupIn
     /**
      * @throws FireflyException
      */
+    #[Override]
     public function store(array $data): Attachment
     {
         /** @var AttachmentFactory $factory */
         $factory = app(AttachmentFactory::class);
         $factory->setUser($this->user);
-        $result  = $factory->create($data);
-        if (null === $result) {
-            throw new FireflyException('Could not store attachment.');
-        }
 
-        return $result;
+        return $factory->create($data);
     }
 
+    #[Override]
     public function update(Attachment $attachment, array $data): Attachment
     {
         if (array_key_exists('title', $data)) {

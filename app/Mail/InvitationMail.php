@@ -33,7 +33,7 @@ use function Safe\parse_url;
 /**
  * Class InvitationMail
  */
-class InvitationMail extends Mailable
+final class InvitationMail extends Mailable
 {
     use Queueable;
     use SerializesModels;
@@ -49,7 +49,7 @@ class InvitationMail extends Mailable
         public string $url
     ) {
         $host       = parse_url($this->url, PHP_URL_HOST);
-        if (is_array($host)) {
+        if (null === $host) {
             $host = '';
         }
         $this->host = (string) $host;

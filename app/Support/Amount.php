@@ -40,7 +40,7 @@ use NumberFormatter;
 /**
  * Class Amount.
  */
-class Amount
+final class Amount
 {
     /**
      * bool $sepBySpace is $localeconv['n_sep_by_space']
@@ -228,9 +228,7 @@ class Amount
         // Log::debug(sprintf('Get amount from journal #%d', $journal->id));
         $convertToPrimary  = $this->convertToPrimary();
         $currency          = $this->getPrimaryCurrency();
-        $field             = false === $forceNormalAmount && $convertToPrimary && $currency->id !== $journal->transaction_currency_id
-            ? 'native_amount'
-            : 'amount';
+        $field             = false === $forceNormalAmount && $convertToPrimary && $currency->id !== $journal->transaction_currency_id ? 'native_amount' : 'amount';
 
         /** @var null|Transaction $sourceTransaction */
         $sourceTransaction = $journal->transactions()->where('amount', '<', 0)->first();
@@ -329,7 +327,12 @@ class Amount
 
     public function getSystemCurrency(): TransactionCurrency
     {
-        return TransactionCurrency::query()->whereNull('deleted_at')->where('code', 'EUR')->first();
+        $res = TransactionCurrency::query()->whereNull('deleted_at')->where('code', 'EUR')->first();
+        if (null === $res) {
+            throw new FireflyException('Could not find system currency EUR.');
+        }
+
+        return $res;
     }
 
     public function getTransactionCurrencyByCode(string $code): TransactionCurrency

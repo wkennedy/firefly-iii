@@ -36,20 +36,23 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Override;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * @property null|Carbon $date
  */
 #[ObservedBy([DeletedTagObserver::class])]
-class Tag extends Model
+final class Tag extends Model
 {
     use ReturnsIntegerIdTrait;
     use ReturnsIntegerUserIdTrait;
     use SoftDeletes;
 
+    #[Override]
     protected $fillable = ['user_id', 'user_group_id', 'tag', 'date', 'date_tz', 'description', 'tag_mode'];
 
+    #[Override]
     protected $hidden   = ['zoomLevel', 'zoom_level', 'latitude', 'longitude'];
 
     /**
@@ -63,7 +66,7 @@ class Tag extends Model
             $value = (int) $value->id;
         }
         if (auth()->check()) {
-            $tagId = (int) $value;
+            $tagId = clamp((int) $value, 0, 2_147_483_646);
 
             /** @var User $user */
             $user  = auth()->user();
@@ -105,6 +108,7 @@ class Tag extends Model
         return $this->belongsTo(User::class);
     }
 
+    #[Override]
     protected function casts(): array
     {
         return [

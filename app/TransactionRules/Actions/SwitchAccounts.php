@@ -31,11 +31,12 @@ use FireflyIII\Models\RuleAction;
 use FireflyIII\Models\Transaction;
 use FireflyIII\Models\TransactionJournal;
 use Illuminate\Support\Facades\Log;
+use Override;
 
 /**
  * Class SwitchAccounts
  */
-class SwitchAccounts implements ActionInterface
+final class SwitchAccounts implements ActionInterface
 {
     /**
      * TriggerInterface constructor.
@@ -44,6 +45,7 @@ class SwitchAccounts implements ActionInterface
         private readonly RuleAction $action
     ) {}
 
+    #[Override]
     public function actOnArray(array $journal): bool
     {
         // make object from array (so the data is fresh).
@@ -92,6 +94,20 @@ class SwitchAccounts implements ActionInterface
         }
         $sourceAccountId               = $sourceTransaction->account_id;
         $destinationAccountId          = $destTransaction->account_id;
+
+        Log::debug(sprintf(
+            'Source transaction #%d will get account #%d ("%s")',
+            $sourceTransaction->id,
+            $destinationAccountId,
+            $destTransaction->account->name
+        ));
+        Log::debug(sprintf(
+            'Destination transaction #%d will get account #%d ("%s")',
+            $destTransaction->id,
+            $sourceAccountId,
+            $sourceTransaction->account->name
+        ));
+
         $sourceTransaction->account_id = $destinationAccountId;
         $destTransaction->account_id   = $sourceAccountId;
         $sourceTransaction->save();

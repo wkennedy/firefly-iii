@@ -33,14 +33,17 @@ use FireflyIII\Models\TransactionGroup;
 use FireflyIII\Models\TransactionJournal;
 use Illuminate\Support\Facades\Log;
 
-class ProcessesUpdatedTransactionGroup
+final class ProcessesUpdatedTransactionGroup
 {
     use SupportsGroupProcessingTrait;
 
     public function handle(UpdatedSingleTransactionGroup $event): void
     {
         Log::debug(sprintf('Now handling event %s', get_class($event)));
-        $effect = $this->unifyAccounts($event);
+        $effect = 0;
+        if (false === $event->flags->skipUnify) {
+            $effect = $this->unifyAccounts($event);
+        }
         Log::debug(sprintf('Effect of unifyAccounts = %d', $effect));
         Log::debug(sprintf('Transaction journal count is %d', $event->objects->transactionJournals->count()));
         if (!$event->flags->applyRules) {
@@ -77,7 +80,7 @@ class ProcessesUpdatedTransactionGroup
     /**
      * This method will make sure all source / destination accounts are the same.
      */
-    protected function unifyAccounts(UpdatedSingleTransactionGroup $updatedGroupEvent): int
+    private function unifyAccounts(UpdatedSingleTransactionGroup $updatedGroupEvent): int
     {
         Log::debug('Now in unifyAccounts()');
         $effect = 0;

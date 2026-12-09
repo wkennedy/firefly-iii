@@ -30,11 +30,15 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 /**
  * Class EitherConfigKey
  */
-class EitherConfigKey
+final class EitherConfigKey
 {
     public static array $static = [
         // currency conversion
         'cer.enabled',
+
+        // notifications
+        'notifications.channels',
+        'notifications.notifications.user',
 
         // firefly iii settings
         'firefly.version',

@@ -26,11 +26,12 @@ namespace FireflyIII\Console\Commands\System;
 
 use FireflyIII\Console\Commands\ShowsFriendlyMessages;
 use FireflyIII\Models\Attachment;
+use FireflyIII\Support\System\SafeDecrypter;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Encryption\DecryptException;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Override;
 use Safe\Exceptions\FileinfoException;
 use Safe\Exceptions\FilesystemException;
 use Safe\Exceptions\StringsException;
@@ -40,12 +41,14 @@ use function Safe\md5_file;
 use function Safe\mime_content_type;
 use function Safe\tempnam;
 
-class ScansAttachments extends Command
+final class ScansAttachments extends Command
 {
     use ShowsFriendlyMessages;
 
+    #[Override]
     protected $description = 'Rescan all attachments and re-set the correct MD5 hash and mime.';
 
+    #[Override]
     protected $signature   = 'firefly-iii:scan-attachments';
 
     /**
@@ -71,7 +74,7 @@ class ScansAttachments extends Command
             }
 
             try {
-                $decryptedContent = Crypt::decrypt($encryptedContent); // verified
+                $decryptedContent = SafeDecrypter::decryptString($encryptedContent); // verified
             } catch (DecryptException $e) {
                 Log::error(sprintf('Could not decrypt data of attachment #%d: %s', $attachment->id, $e->getMessage()));
                 $decryptedContent = $encryptedContent;

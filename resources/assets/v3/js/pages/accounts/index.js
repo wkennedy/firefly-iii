@@ -32,10 +32,12 @@ import { addDrag } from "../shared/drag-and-droppable-rows.js";
 import {
     initFromLocalStorage,
     initFromQueryParams,
-    sortableTable,
-    storeFilterAndSort,
-    updateHistory,
+    sortGroupedObjects,
     respondToSortChange,
+    storeFilterAndSort,
+    launchSortableTable,
+    getSortInstructions,
+    updateHistory,
 } from "../shared/sortable-tables.js";
 
 window.enableDates = true;
@@ -45,76 +47,62 @@ let index = function () {
         // necessary for index
         listPageSize: 50,
         objectType: "invalid",
-        accounts: [],
-        page: 1,
-        totalPages: 1,
         i18next: null,
         anonymous: false,
-        loadingPage: true,
+        loadingPage: false,
         convertToPrimary: false,
         active: true,
         sums: {},
         debts: {},
         differences: {},
 
-        // functions
-        formatMoney: formatMoney,
+        // grouped objects per object group.
+        groupedObjects: {},
 
         // default settings for sortable tables.
         storageKey: "",
-        defaultSortColumn: "order",
-        defaultSortDirection: "asc",
-
-        // variables necessary for sortable tables.
+        defaultSortColumns: { main: "order" },
+        defaultSortDirections: { main: "asc" },
+        defaultPages: { main: 1 },
         pageNavUrl: "./accounts/",
-        sortColumn: "order", // used in GET request. TODO needs change when doing multiple tables.
-        sortDirection: "asc", // used in GET request. TODO needs change when doing multiple tables.
-        filter: {}, // TODO needs change when doing multiple tables.
+        filter: {},
 
         // sort functions, imported
+        formatMoney: formatMoney,
         updateHistory: updateHistory,
         initFromLocalStorage: initFromLocalStorage,
         initFromQueryParams: initFromQueryParams,
         storeFilterAndSort: storeFilterAndSort,
         respondToSortChange: respondToSortChange,
+        launchSortableTable: launchSortableTable,
+        getSortInstructions: getSortInstructions,
+
         sortableTable: null,
 
         init() {
-            // initialize sortable table.
-            this.initFromLocalStorage();
-            this.initFromQueryParams();
-
-            // create sortable table.
-            this.sortableTable = new sortableTable("main");
-
-            // prepare some variables. Has nothing to do with sortable table.
+            // prepare some variables.
             const address = window.location.href.split("?")[0].split("/");
             this.objectType = address[address.length - 1].substring(0, 15);
+            this.defaultSortColumns =
+                "expense" === this.objectType || "revenue" === this.objectType
+                    ? { main: "name" }
+                    : this.defaultSortColumns;
             this.storageKey = "accounts-" + this.objectType + (this.active ? "-active" : "-inactive");
-            this.defaultSortColumn =
-                "expense" === this.objectType || "revenue" === this.objectType ? "name" : this.defaultSortColumn;
             this.i18next = i18next;
             this.anonymous = window.store.get("anonymous");
             this.pageNavUrl = "./accounts/" + this.objectType;
             this.active = "inactive-accounts" !== address[address.length - 2];
 
-            // configure sortable table with final result (not filter).
-            this.sortableTable.sortColumn = this.defaultSortColumn;
-            this.sortableTable.sortDirection = this.defaultSortDirection;
-            this.sortableTable.storageKey = this.storageKey;
-            this.sortableTable.page = this.page;
-
-            // initialize sortable table.
-            this.sortableTable.init(this);
+            this.initFromLocalStorage();
+            this.initFromQueryParams();
 
             // watch for changes in the sortable table instructions.
             document.addEventListener("sortable-table-sort-change", this.respondToSortChange.bind(this));
-            this.downloadObjects();
 
             // respond to drag and drop.
             getVariable("listPageSize").then((listPageSize) => {
                 this.listPageSize = listPageSize;
-                addDrag();
+                this.downloadObjects(null);
                 document.addEventListener("firefly-iii-drag-complete", (e) => {
                     for (let i = 0; i < e.detail.length; i++) {
                         if (Object.hasOwn(e.detail, i)) {
@@ -134,10 +122,44 @@ let index = function () {
             });
         },
 
-        prepareSumArrays(code) {
-            this.sums[code] = Object.hasOwn(this.sums, code) ? this.sums[code] : 0;
-            this.debts[code] = Object.hasOwn(this.debts, code) ? this.debts[code] : 0;
-            this.differences[code] = Object.hasOwn(this.differences, code) ? this.differences[code] : 0;
+        submitInlineEdit(id, field, value) {
+            // console.log("submitInlineEdit(#" + id + ', "' + field + '", "' + value + '")');
+            // this.groupedObjects[tableId].items
+            let tableId;
+            for (tableId in this.groupedObjects) {
+                if (Object.hasOwn(this.groupedObjects, tableId)) {
+                    for (let i = 0; i < this.groupedObjects[tableId].items.length; i++) {
+                        if (id === this.groupedObjects[tableId].items[i].id) {
+                            // submit, only change when comes back OK.
+                            // needs loading screen?
+                            let put = new Put();
+                            let submission = {};
+                            submission[field] = value;
+                            put.put(submission, { id: id })
+                                .then(() => {
+                                    this.groupedObjects[tableId].items[i][field] = value;
+                                })
+                                .catch((e) => {
+                                    console.error(e);
+                                });
+
+                            // console.log('Found account', this.groupedObjects[tableId].items[i]);
+                        }
+                    }
+                }
+            }
+            // console.log("Done met submitInlineEdit");
+        },
+
+        prepareSumArrays(group, code) {
+            this.sums[group] = this.sums[group] ?? {};
+            this.differences[group] = this.differences[group] ?? {};
+            this.debts[group] = this.debts[group] ?? {};
+
+            // now add for code:
+            this.sums[group][code] = this.sums[group][code] ?? 0;
+            this.differences[group][code] = this.differences[group][code] ?? 0;
+            this.debts[group][code] = this.debts[group][code] ?? 0;
         },
         filterAmounts(account) {
             // overrule some amounts, set them to zero when "this.anonymous" is true.
@@ -164,40 +186,133 @@ let index = function () {
             }
             return account;
         },
-        downloadObjects() {
-            this.sortableTable.loadingNewSort = true;
-            let sort =
-                "asc" === this.sortableTable.sortDirection
-                    ? this.sortableTable.sortColumn
-                    : "-" + this.sortableTable.sortColumn;
+        downloadObjects(tableId) {
+            let downloadParams = {};
+            const locale = window.store.get("locale");
+            let downloadedObjectGroups = {};
+            const fallBackId = null === tableId ? "ungrouped" : tableId;
+            let sort = this.getSortInstructions(tableId);
+            let page;
             let start = window.store.get("start");
             let end = window.store.get("end");
-            this.convertToPrimary = window.store.get("convert_to_primary");
-            new Get()
-                .list({
+            if (null === tableId) {
+                this.convertToPrimary = window.store.get("convert_to_primary");
+
+                // reset ALL
+                this.groupedObjects = {};
+                this.sums = {};
+                this.debts = {};
+                this.differences = {};
+
+                // the sort instructions must be part of the group somehow?
+                // "main" is not the same as "ungrouped", main is the starting point.
+
+                page = 1;
+                if (null !== this.sortableTable) {
+                    page = this.sortableTable.pages["main"];
+                }
+                downloadParams = {
                     active: this.active,
                     sort: sort,
-                    page: this.page,
+                    limit: 1337,
+                    page: page, // because we download ALL.
                     type: this.objectType,
                     start: start,
-                    filter: JSON.parse(JSON.stringify(this.filter)),
+                    filter: JSON.parse(JSON.stringify(this.filter))["main"], // same.
                     end: end,
-                })
-                .then((response) => {
-                    const locale = window.store.get("locale");
-                    this.accounts = [];
-                    this.sums = {};
-                    this.debts = {};
-                    this.differences = {};
+                };
+            }
+            if (null !== tableId) {
+                this.sums[tableId] = {};
+                this.debts[tableId] = {};
+                this.differences[tableId] = {};
 
-                    this.totalPages = parseInt(response.data.meta.pagination.total_pages);
+                page = this.sortableTable.pages[tableId];
+                let filter = JSON.parse(JSON.stringify(this.filter))[tableId];
+                filter.object_group_id = 0;
+                if ("ungrouped" !== tableId) {
+                    filter.object_group_id = parseInt(tableId.split("_")[1]);
+                }
+                downloadParams = {
+                    active: this.active,
+                    sort: sort,
+                    page: page, // because we download ALL.
+                    type: this.objectType,
+                    start: start,
+                    filter: filter, // same.
+                    end: end,
+                };
+            }
+            new Get()
+                .list(downloadParams)
+                .then((response) => {
+                    // console.log("After download", downloadParams);
+                    // safety catch for search.
+                    if (null !== this.sortableTable) {
+                        this.sortableTable.totalPages[fallBackId] = parseInt(response.data.meta.pagination.total_pages);
+                        const length = response.data.data.length;
+                        if (
+                            this.sortableTable.totalPages[fallBackId] < this.sortableTable.pages[fallBackId] &&
+                            0 === length
+                        ) {
+                            this.sortableTable.pages[fallBackId] = this.sortableTable.totalPages[fallBackId];
+                            // console.log("Call downloadObjects again because page is too high for tableId " + tableId);
+                            this.downloadObjects(tableId);
+                        }
+                    }
+                    // process all accounts in this search result.
+                    // console.log(
+                    //     "Have " + response.data.data.length + " accounts in this search result for tableId " + tableId,
+                    // );
                     for (let i = 0; i < response.data.data.length; i++) {
                         if (Object.hasOwn(response.data.data, i)) {
                             let current = this.filterAmounts(response.data.data[i]);
+                            let objectGroupTitle = current.attributes.object_group_title;
+                            let objectGroupId = parseInt(current.attributes.object_group_id);
+                            let group = "ungrouped";
+
+                            if (0 !== objectGroupId && null !== objectGroupTitle) {
+                                group = "group_" + objectGroupId;
+                            }
+
+                            if (!Object.hasOwn(downloadedObjectGroups, group)) {
+                                let specificSort = this.getSortInstructions(group);
+                                downloadedObjectGroups[group] = {
+                                    group: group,
+                                    sortInstructions: sort,
+                                    specificSortInstructions: specificSort,
+                                    differentSortInstructions: specificSort !== sort,
+                                    id:
+                                        null === current.attributes.object_group_id
+                                            ? 0
+                                            : parseInt(current.attributes.object_group_id),
+                                    title:
+                                        null === current.attributes.object_group_title
+                                            ? "ungrouped"
+                                            : current.attributes.object_group_title,
+                                    order:
+                                        null === current.attributes.object_group_order
+                                            ? 0
+                                            : parseInt(current.attributes.object_group_order),
+                                    items: [],
+                                    total: 0,
+                                };
+                            }
+                            downloadedObjectGroups[group].total += 1;
+
+                            // we will stop adding items to this group once the list page size is reached.
+                            // unless we must do a resorting later on.
+                            if (
+                                downloadedObjectGroups[group].items.length >= this.listPageSize &&
+                                false === downloadedObjectGroups[group].differentSortInstructions
+                            ) {
+                                continue;
+                            }
+
                             let cc = current.attributes.currency_code;
                             let pcc = current.attributes.primary_currency_code;
-                            this.prepareSumArrays(cc);
-                            this.prepareSumArrays(pcc);
+                            this.prepareSumArrays(group, cc);
+                            this.prepareSumArrays(group, pcc);
 
                             // add formatted amount property.
                             current = this.createParsedAndFloatingAmounts(current, cc, "");
@@ -205,29 +320,33 @@ let index = function () {
                             //console.log(current);
 
                             if (!this.convertToPrimary) {
-                                this.sums[cc] += current.attributes.current_balance_float;
-                                this.debts[cc] += current.attributes.debt_amount_float;
-                                this.differences[cc] += current.attributes.balance_difference_float;
+                                this.sums[group][cc] += current.attributes.current_balance_float;
+                                this.debts[group][cc] += current.attributes.debt_amount_float;
+                                this.differences[group][cc] += current.attributes.balance_difference_float;
                             }
                             if (this.convertToPrimary) {
-                                this.sums[pcc] += current.attributes.pc_current_balance_float;
-                                this.debts[pcc] += current.attributes.pc_debt_amount_float;
-                                this.differences[pcc] += current.attributes.pc_balance_difference_float;
+                                this.sums[group][pcc] += current.attributes.pc_current_balance_float;
+                                this.debts[group][pcc] += current.attributes.pc_debt_amount_float;
+                                this.differences[group][pcc] += current.attributes.pc_balance_difference_float;
                             }
                             let lastActivity = formatDate(
                                 current.attributes.last_activity,
                                 i18next.t("config.date_time_fns_short", { lng: locale }),
                                 locale,
                             );
-
+                            let lastActivityTimestamp = new Date(current.attributes.last_activity).getTime();
                             let noLastActivity = false;
                             if (null === current.attributes.last_activity) {
                                 lastActivity = i18next.t("firefly.never");
                                 noLastActivity = true;
+                                lastActivityTimestamp = 0;
                             }
+                            // console.log('ID is', parseInt(current.id));
                             let account = {
                                 id: parseInt(current.id),
                                 name: current.attributes.name,
+                                object_group_id: parseInt(current.attributes.object_group_id),
+                                object_group_title: current.attributes.object_group_title,
                                 location: null !== current.attributes.longitude && null !== current.attributes.latitude,
                                 has_attachments: current.attributes.has_attachments,
                                 role: current.attributes.account_role,
@@ -239,6 +358,7 @@ let index = function () {
 
                                 active: current.attributes.active,
                                 last_activity: lastActivity,
+                                last_activity_timestamp: lastActivityTimestamp,
                                 no_last_activity: noLastActivity,
 
                                 current_balance: current.attributes.current_balance_formatted,
@@ -270,24 +390,30 @@ let index = function () {
                                     .t("firefly.interest_calc_" + current.attributes.interest_period)
                                     .toLowerCase(),
                             };
-                            this.accounts.push(account);
+                            downloadedObjectGroups[group].items.push(account);
                         }
                     }
-                    // console.log(
-                    //     "Done downloading accounts.",
-                    //     JSON.parse(JSON.stringify(this.filter)),
-                    //     this.accounts.length,
-                    // );
-                    this.loadingPage = false;
-                    this.sortableTable.loadingNewSort = false;
-                    this.sortableTable.disableRefresh = false;
-                    if (0 === this.accounts.length && false === this.isFiltering) {
-                        document.querySelectorAll(".data-holder").forEach((el) => {
-                            el.classList.add("d-none");
-                        });
+                    // after downloading and parsing, THEN do init.
+                    // initialize sortable table.
+                    if (null !== tableId) {
+                        this.sortableTable.loadingNewSorts[tableId] = false;
+                        this.groupedObjects[tableId].items = downloadedObjectGroups[tableId].items;
                     }
+
+                    if (null === tableId) {
+                        downloadedObjectGroups = sortGroupedObjects(downloadedObjectGroups, this.listPageSize);
+                        this.launchSortableTable(downloadedObjectGroups);
+                    }
+                })
+                .then(() => {
+                    const tBodies = document.querySelectorAll(".sortable tbody");
+                    console.log(tBodies);
+                    tBodies.forEach((tbody) => {
+                        addDrag(tbody);
+                    });
                 });
         },
+
         addSpaces(iban) {
             if (null === iban) {
                 return "";

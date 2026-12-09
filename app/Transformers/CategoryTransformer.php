@@ -32,7 +32,7 @@ use FireflyIII\Support\Facades\Steam;
 /**
  * Class CategoryTransformer
  */
-class CategoryTransformer extends AbstractTransformer
+final class CategoryTransformer extends AbstractTransformer
 {
     private readonly TransactionCurrency $primaryCurrency;
 
@@ -57,6 +57,11 @@ class CategoryTransformer extends AbstractTransformer
             'color'                           => $category->color,
             'notes'                           => $category->meta['notes'],
             'last_activity'                   => $category->meta['last_activity'],
+
+            // object group:
+            'object_group_id'                 => $category->meta['object_group_id'] ?? null,
+            'object_group_title'              => $category->meta['object_group_title'] ?? null,
+            'object_group_order'              => $category->meta['object_group_order'] ?? null,
 
             // category never has currency settings.
             'object_has_currency_setting'     => false,

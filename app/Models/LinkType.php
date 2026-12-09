@@ -28,13 +28,15 @@ use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Override;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
-class LinkType extends Model
+final class LinkType extends Model
 {
     use ReturnsIntegerIdTrait;
     use SoftDeletes;
 
+    #[Override]
     protected $fillable = ['name', 'inward', 'outward', 'editable'];
 
     /**
@@ -48,7 +50,7 @@ class LinkType extends Model
             $value = (int) $value->id;
         }
         if (auth()->check()) {
-            $linkTypeId = (int) $value;
+            $linkTypeId = clamp((int) $value, 0, 2_147_483_646);
             $linkType   = self::find($linkTypeId);
             if (null !== $linkType) {
                 return $linkType;
@@ -65,6 +67,7 @@ class LinkType extends Model
         return $this->hasMany(TransactionJournalLink::class);
     }
 
+    #[Override]
     protected function casts(): array
     {
         return ['created_at' => 'datetime', 'updated_at' => 'datetime', 'deleted_at' => 'datetime', 'editable' => 'boolean'];

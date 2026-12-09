@@ -58,7 +58,7 @@ use Illuminate\Support\Facades\Log;
  *
  * Class JournalUpdateService
  */
-class JournalUpdateService
+final class JournalUpdateService
 {
     use JournalServiceTrait;
 
@@ -68,7 +68,7 @@ class JournalUpdateService
     private array $data;
     private ?Account            $destinationAccount     = null;
     private ?Transaction        $destinationTransaction = null;
-    private array               $metaDate               = [
+    private array                   $metaDate           = [
         'interest_date',
         'book_date',
         'process_date',
@@ -77,7 +77,7 @@ class JournalUpdateService
         'invoice_date',
         '_internal_previous_date',
     ];
-    private array               $metaString             = [
+    private array                   $metaString         = [
         'sepa_cc',
         'sepa_ct_op',
         'sepa_ct_id',
@@ -96,7 +96,7 @@ class JournalUpdateService
     private ?Transaction        $sourceTransaction      = null;
     private ?TransactionGroup   $transactionGroup       = null;
     private ?TransactionJournal $transactionJournal     = null;
-    private string              $startCompareHash       = '';
+    private string                  $startCompareHash   = '';
 
     /**
      * JournalUpdateService constructor.
@@ -239,7 +239,7 @@ class JournalUpdateService
             return ucfirst('opening-balance' === $this->data['type'] ? 'opening balance' : $this->data['type']);
         }
 
-        return $this->transactionJournal->transactionType->type;
+        return (string) $this->transactionJournal->transactionType->type;
     }
 
     private function getOriginalDestinationAccount(): Account
@@ -247,6 +247,9 @@ class JournalUpdateService
         if (!$this->destinationAccount instanceof Account) {
             $destination              = $this->getDestinationTransaction();
             $this->destinationAccount = $destination->account;
+        }
+        if (null === $this->destinationAccount) {
+            throw new FireflyException(sprintf('Could not find destination account for transaction #%d.', $destination->id ?? 0));
         }
 
         return $this->destinationAccount;
@@ -258,6 +261,9 @@ class JournalUpdateService
             $source              = $this->getSourceTransaction();
             $this->sourceAccount = $source->account;
         }
+        if (null === $this->sourceAccount) {
+            throw new FireflyException(sprintf('Could not find source account for transaction #%d.', $source->id ?? 0));
+        }
 
         return $this->sourceAccount;
     }
@@ -268,6 +274,9 @@ class JournalUpdateService
             /** @var null|Transaction $result */
             $result                  = $this->transactionJournal->transactions()->with(['account'])->where('amount', '<', 0)->first();
             $this->sourceTransaction = $result;
+        }
+        if (null === $this->sourceTransaction) {
+            throw new FireflyException(sprintf('Could not find source transaction for journal #%d.', $this->transactionJournal->id));
         }
         Log::debug(sprintf('getSourceTransaction: %s', $this->sourceTransaction->amount));
 
@@ -303,6 +312,9 @@ class JournalUpdateService
             Log::error(sprintf('getValidDestinationAccount() threw unexpected error: %s', $e->getMessage()));
             $result = $this->getOriginalDestinationAccount();
         }
+        if (null === $result) {
+            $result = $this->getOriginalDestinationAccount();
+        }
 
         return $result;
     }
@@ -333,6 +345,9 @@ class JournalUpdateService
         } catch (FireflyException $e) {
             Log::error(sprintf('Cant get the valid source account: %s', $e->getMessage()));
 
+            $result = $this->getOriginalSourceAccount();
+        }
+        if (null === $result) {
             $result = $this->getOriginalSourceAccount();
         }
 
@@ -799,6 +814,10 @@ class JournalUpdateService
             $source->save();
 
             $dest->foreign_currency_id   = null;
+            if ($dest->transaction_currency_id !== $source->transaction_currency_id) {
+                $dest->transaction_currency_id = $source->transaction_currency_id;
+            }
+
             $dest->foreign_amount        = null;
             $dest->save();
             $this->transactionJournal->touch();

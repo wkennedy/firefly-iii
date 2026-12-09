@@ -26,12 +26,14 @@ namespace FireflyIII\Api\V1\Requests\User;
 
 use FireflyIII\Support\Request\ChecksLogin;
 use FireflyIII\Support\Request\ConvertsDataTypes;
+use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Validator as ValidatorFacade;
 
 /**
  * Class PreferenceStoreRequest
  */
-class PreferenceStoreRequest extends FormRequest
+final class PreferenceStoreRequest extends FormRequest
 {
     use ChecksLogin;
     use ConvertsDataTypes;
@@ -56,6 +58,33 @@ class PreferenceStoreRequest extends FormRequest
 
     public function rules(): array
     {
-        return ['name' => ['required', 'min:1', 'max:255'], 'data' => ['required']];
+        return ['name' => ['required', 'min:1', 'max:255'], 'data' => ['nullable']];
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator): void {
+            if (count($validator->failed()) > 0) {
+                return;
+            }
+            $data     = $validator->getData();
+            $prefName = $data['name'] ?? '(invalid)';
+            $prefData = $data['data'] ?? null;
+            $config   = config(sprintf('preferences.%s', $prefName));
+            if (null === $config) {
+                return;
+            }
+            if (array_key_exists('rules', $config)) {
+                $rules        = $config['rules'];
+                $newValidator = ValidatorFacade::make([
+                    'data' => $prefData,
+                ], [
+                    'data' => $rules,
+                ]);
+                if ($newValidator->fails()) {
+                    $validator->errors()->add('data', sprintf('Preference %s is invalid: %s', $prefName, $newValidator->errors()->first('data')));
+                }
+            }
+        });
     }
 }

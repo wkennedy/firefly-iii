@@ -32,7 +32,7 @@ use FireflyIII\Support\Facades\AppConfiguration;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Support\Facades\Log;
 
-class ProcessesNewTransactionGroup implements ShouldQueue
+final class ProcessesNewTransactionGroup implements ShouldQueue
 {
     use SupportsGroupProcessingTrait;
 
@@ -70,7 +70,9 @@ class ProcessesNewTransactionGroup implements ShouldQueue
             $this->createWebhookMessages($event->objects->transactionGroups, WebhookTrigger::STORE_TRANSACTION);
         }
         $this->removePeriodStatistics($event->objects);
-        $this->recalculateRunningBalance($event->objects);
+        if (false === $event->flags->batchSubmission) {
+            $this->recalculateRunningBalance($event->objects);
+        }
         $repository->markAsCompleted($journals);
     }
 }

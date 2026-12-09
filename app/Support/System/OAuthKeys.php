@@ -43,7 +43,7 @@ use function Safe\file_put_contents;
 /**
  * Class OAuthKeys
  */
-class OAuthKeys
+final class OAuthKeys
 {
     private const string PRIVATE_KEY = 'oauth_private_key';
     private const string PUBLIC_KEY  = 'oauth_public_key';
@@ -130,8 +130,8 @@ class OAuthKeys
         }
 
         try {
-            $privateContent = trim(Crypt::decrypt($privateKey));
-            $publicContent  = trim(Crypt::decrypt($publicKey));
+            $privateContent = trim(SafeDecrypter::decryptString($privateKey));
+            $publicContent  = trim(SafeDecrypter::decryptString($publicKey));
         } catch (DecryptException $e) {
             Log::error('Could not decrypt pub/private keypair.');
             Log::error($e->getMessage());

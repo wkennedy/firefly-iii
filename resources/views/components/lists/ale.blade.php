@@ -78,6 +78,9 @@
                 @if ('set_destination' == $logEntry->action)
                     <code>{{ $logEntry->after }}</code>
                 @endif
+                @if ('switch_accounts' == $logEntry->action)
+                    #{{ $logEntry->before }} &#8644; #{{ $logEntry->after }}
+                @endif
                 @if ('update_date' == $logEntry->action)
                     <code><s>{{ carbonize($logEntry->before)->isoFormat($dateTimeFormat) }}</s></code>
                     &rarr;
@@ -108,10 +111,10 @@
                         <code>{{ $logEntry->after }}</code>
                     @endif
                     @if ('add_to_piggy' == $logEntry->action)
-                        {{ trans('firefly.ale_action_log_add', ['amount' => format_amount_by_symbol($logEntry->after['amount'], $logEntry->after['currency_symbol'], $logEntry->after['decimal_places'], true), 'name' => $logEntry->after['piggy']]) }}
+                        {!! trans('firefly.ale_action_log_add', ['amount' => format_amount_by_symbol($logEntry->after['amount'], $logEntry->after['currency_symbol'], $logEntry->after['decimal_places'], true), 'name' => $logEntry->after['piggy']]) !!}
                     @endif
                     @if ('remove_from_piggy' == $logEntry->action)
-                        {{ trans('firefly.ale_action_log_remove', ['amount' => format_amount_by_symbol($logEntry->after['amount'], $logEntry->after['currency_symbol'], $logEntry->after['decimal_places'], true), 'name' => $logEntry->after['piggy']]) }}
+                        {!! trans('firefly.ale_action_log_remove', ['amount' => format_amount_by_symbol($logEntry->after['amount'], $logEntry->after['currency_symbol'], $logEntry->after['decimal_places'], true), 'name' => $logEntry->after['piggy']]) !!}
                     @endif
             </td>
 

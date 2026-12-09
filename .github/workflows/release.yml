@@ -42,6 +42,9 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
       - name: Switch and pull
         run: |
           # validate argument
@@ -121,6 +124,8 @@ jobs:
           rm -rf vendor composer.lock
           composer update --no-scripts -q
           rm .env
+        env:
+          APP_KEY: TestTestTestTestTestTestTestTest
       - name: Run CI
         if: ${{ inputs.quick != true }}
         run: |
@@ -140,6 +145,7 @@ jobs:
           rm .env
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APP_KEY: TestTestTestTestTestTestTestTest
       - name: Lint Blade templates
         if: ${{ inputs.quick != true }}
         run: |
@@ -147,6 +153,8 @@ jobs:
           cp .env.example .env
           php artisan blade:lint
           rm .env
+        env:
+          APP_KEY: TestTestTestTestTestTestTestTest
       - name: Install Composer dependencies again
         run: |
           cp .env.example .env
@@ -157,6 +165,8 @@ jobs:
           composer dump-autoload
           php artisan package:discover
           rm .env
+        env:
+          APP_KEY: TestTestTestTestTestTestTestTest
       - name: Crowdin action
         if: ${{ inputs.quick != true }}
         uses: crowdin/github-action@v3

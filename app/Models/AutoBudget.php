@@ -31,21 +31,23 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Override;
 
 /**
  * @property TransactionCurrency $transactionCurrency
  */
 #[ObservedBy([AutoBudgetObserver::class])]
-class AutoBudget extends Model
+final class AutoBudget extends Model
 {
     use ReturnsIntegerIdTrait;
     use SoftDeletes;
 
-    protected function casts(): array
+    public function amount(): Attribute
     {
-        return ['amount' => 'string', 'native_amount' => 'string'];
+        return Attribute::make(get: static fn ($value): string => (string) $value);
     }
 
+    #[Override]
     protected $fillable = ['budget_id', 'amount', 'period', 'native_amount'];
 
     public function budget(): BelongsTo
@@ -53,23 +55,24 @@ class AutoBudget extends Model
         return $this->belongsTo(Budget::class);
     }
 
+    public function budgetId(): Attribute
+    {
+        return Attribute::make(get: static fn ($value): int => (int) $value);
+    }
+
     public function transactionCurrency(): BelongsTo
     {
         return $this->belongsTo(TransactionCurrency::class);
     }
 
-    protected function amount(): Attribute
-    {
-        return Attribute::make(get: static fn ($value): string => (string) $value);
-    }
-
-    protected function budgetId(): Attribute
+    public function transactionCurrencyId(): Attribute
     {
         return Attribute::make(get: static fn ($value): int => (int) $value);
     }
 
-    protected function transactionCurrencyId(): Attribute
+    #[Override]
+    protected function casts(): array
     {
-        return Attribute::make(get: static fn ($value): int => (int) $value);
+        return ['amount' => 'string', 'native_amount' => 'string'];
     }
 }

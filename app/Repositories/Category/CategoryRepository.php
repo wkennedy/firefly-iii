@@ -30,24 +30,30 @@ use FireflyIII\Factory\CategoryFactory;
 use FireflyIII\Models\Attachment;
 use FireflyIII\Models\Category;
 use FireflyIII\Models\Note;
+use FireflyIII\Models\ObjectGroup;
 use FireflyIII\Models\RecurrenceTransactionMeta;
 use FireflyIII\Models\RuleAction;
+use FireflyIII\Repositories\ObjectGroup\CreatesObjectGroups;
 use FireflyIII\Services\Internal\Destroy\CategoryDestroyService;
 use FireflyIII\Services\Internal\Update\CategoryUpdateService;
 use FireflyIII\Support\Repositories\UserGroup\UserGroupInterface;
 use FireflyIII\Support\Repositories\UserGroup\UserGroupTrait;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Override;
 
 /**
  * Class CategoryRepository.
  */
-class CategoryRepository implements CategoryRepositoryInterface, UserGroupInterface
+final class CategoryRepository implements CategoryRepositoryInterface, UserGroupInterface
 {
+    use CreatesObjectGroups;
     use UserGroupTrait;
 
+    #[Override]
     public function categoryEndsWith(string $query, int $limit): Collection
     {
         $search = $this->user->categories();
@@ -58,6 +64,7 @@ class CategoryRepository implements CategoryRepositoryInterface, UserGroupInterf
         return $search->take($limit)->get();
     }
 
+    #[Override]
     public function categoryStartsWith(string $query, int $limit): Collection
     {
         Log::debug(sprintf('Find a category that starts with "%s"', $query));
@@ -69,6 +76,7 @@ class CategoryRepository implements CategoryRepositoryInterface, UserGroupInterf
         return $search->take($limit)->get();
     }
 
+    #[Override]
     public function destroy(Category $category): bool
     {
         /** @var CategoryDestroyService $service */
@@ -81,6 +89,7 @@ class CategoryRepository implements CategoryRepositoryInterface, UserGroupInterf
     /**
      * Delete all categories.
      */
+    #[Override]
     public function destroyAll(): void
     {
         $categories = $this->getCategories();
@@ -99,6 +108,7 @@ class CategoryRepository implements CategoryRepositoryInterface, UserGroupInterf
     /**
      * Find a category or return NULL
      */
+    #[Override]
     public function find(int $categoryId): ?Category
     {
         /** @var null|Category */
@@ -108,6 +118,7 @@ class CategoryRepository implements CategoryRepositoryInterface, UserGroupInterf
     /**
      * Find a category.
      */
+    #[Override]
     public function findByName(string $name): ?Category
     {
         /** @var null|Category */
@@ -117,6 +128,7 @@ class CategoryRepository implements CategoryRepositoryInterface, UserGroupInterf
     /**
      * @throws FireflyException
      */
+    #[Override]
     public function findCategory(?int $categoryId, ?string $categoryName): ?Category
     {
         Log::debug('Now in findCategory()');
@@ -138,6 +150,7 @@ class CategoryRepository implements CategoryRepositoryInterface, UserGroupInterf
         return $result;
     }
 
+    #[Override]
     public function firstUseDate(Category $category): ?Carbon
     {
         $firstJournalDate     = $this->getFirstJournalDate($category);
@@ -160,6 +173,7 @@ class CategoryRepository implements CategoryRepositoryInterface, UserGroupInterf
         return $firstJournalDate;
     }
 
+    #[Override]
     public function getAttachments(Category $category): Collection
     {
         $set  = $category->attachments()->get();
@@ -178,6 +192,7 @@ class CategoryRepository implements CategoryRepositoryInterface, UserGroupInterf
     /**
      * Get all categories with ID's.
      */
+    #[Override]
     public function getByIds(array $categoryIds): Collection
     {
         return $this->user->categories()->whereIn('id', $categoryIds)->get();
@@ -186,6 +201,7 @@ class CategoryRepository implements CategoryRepositoryInterface, UserGroupInterf
     /**
      * Returns a list of all the categories belonging to a user.
      */
+    #[Override]
     public function getCategories(array $sort = [], array $filter = []): Collection
     {
         $query   = $this->user->categories()->with(['attachments']);
@@ -207,6 +223,22 @@ class CategoryRepository implements CategoryRepositoryInterface, UserGroupInterf
         $allowed = config('firefly.allowed_filter_parameters.Category', []);
         if (0 !== count($filter)) {
             foreach ($filter as $field => $search) {
+                if ('object_group_id' === $field) {
+                    $query->leftJoin('object_groupables', function (JoinClause $join): void {
+                        $join->on('categories.id', '=', 'object_groupables.object_groupable_id');
+                        $join->on('object_groupables.object_groupable_type', '=', DB::raw("'FireflyIII\\\\Models\\\\Category'"));
+                    });
+                    $search = (int) $search;
+                    if (0 !== $search) {
+                        $query->where('object_groupables.object_group_id', $search);
+                    }
+                    if (0 === $search) {
+                        $query->whereNull('object_groupables.object_group_id');
+                    }
+
+                    continue;
+                }
+
                 if (in_array($field, $allowed, true)) {
                     if ('' !== (string) $search) {
                         $query->whereLike($field, sprintf('%%%s%%', $search));
@@ -222,6 +254,7 @@ class CategoryRepository implements CategoryRepositoryInterface, UserGroupInterf
         return $query->get(['categories.*']);
     }
 
+    #[Override]
     public function getNoteText(Category $category): ?string
     {
         $dbNote = $category->notes()->first();
@@ -232,6 +265,7 @@ class CategoryRepository implements CategoryRepositoryInterface, UserGroupInterf
     /**
      * @throws Exception
      */
+    #[Override]
     public function lastUseDate(Category $category, Collection $accounts): ?Carbon
     {
         $lastJournalDate     = $this->getLastJournalDate($category, $accounts);
@@ -254,6 +288,7 @@ class CategoryRepository implements CategoryRepositoryInterface, UserGroupInterf
         return $lastJournalDate;
     }
 
+    #[Override]
     public function periodCollection(Category $category, Carbon $start, Carbon $end): array
     {
         Log::debug(sprintf('periodCollection(#%d, %s, %s)', $category->id, $start->format('Y-m-d'), $end->format('Y-m-d')));
@@ -294,11 +329,13 @@ class CategoryRepository implements CategoryRepositoryInterface, UserGroupInterf
         ;
     }
 
+    #[Override]
     public function removeNotes(Category $category): void
     {
         $category->notes()->delete();
     }
 
+    #[Override]
     public function searchCategory(string $query, int $limit): Collection
     {
         $search = $this->user->categories()->orderBy('name', 'ASC');
@@ -312,13 +349,14 @@ class CategoryRepository implements CategoryRepositoryInterface, UserGroupInterf
     /**
      * @throws FireflyException
      */
+    #[Override]
     public function store(array $data): Category
     {
         /** @var CategoryFactory $factory */
-        $factory  = app(CategoryFactory::class);
+        $factory          = app(CategoryFactory::class);
         $factory->setUser($this->user);
-        $color    = array_key_exists('color', $data) ? $data['color'] : null;
-        $category = $factory->findOrCreate(null, $data['name'], $color);
+        $color            = array_key_exists('color', $data) ? $data['color'] : null;
+        $category         = $factory->findOrCreate(null, $data['name'], $color);
 
         if (null === $category) {
             throw new FireflyException(sprintf('400003: Could not store new category with name "%s"', $data['name']));
@@ -331,12 +369,31 @@ class CategoryRepository implements CategoryRepositoryInterface, UserGroupInterf
             $this->updateNotes($category, $data['notes']);
         }
 
+        // todo duplicate code
+        $objectGroupTitle = $data['object_group_title'] ?? '';
+        if ('' !== $objectGroupTitle) {
+            $objectGroup = $this->findOrCreateObjectGroup($objectGroupTitle);
+            if ($objectGroup instanceof ObjectGroup) {
+                $category->objectGroups()->sync([$objectGroup->id]);
+            }
+        }
+        // try also with ID
+        $objectGroupId    = (int) ($data['object_group_id'] ?? 0);
+        if (0 !== $objectGroupId) {
+            $objectGroup = $this->findObjectGroupById($objectGroupId);
+            if ($objectGroup instanceof ObjectGroup) {
+                $category->objectGroups()->sync([$objectGroup->id]);
+            }
+        }
+        $category->save();
+
         return $category;
     }
 
     /**
      * @throws Exception
      */
+    #[Override]
     public function update(Category $category, array $data): Category
     {
         /** @var CategoryUpdateService $service */
@@ -346,6 +403,7 @@ class CategoryRepository implements CategoryRepositoryInterface, UserGroupInterf
         return $service->update($category, $data);
     }
 
+    #[Override]
     public function updateNotes(Category $category, string $notes): void
     {
         $dbNote       = $category->notes()->first();

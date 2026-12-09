@@ -50,7 +50,7 @@ use function Safe\preg_replace;
 /**
  * Class Steam.
  */
-class Steam
+final class Steam
 {
     /**
      * Calls accountsBalancesOptimized for the given accounts and makes sure that inclusive is set to false, so it
@@ -801,7 +801,7 @@ class Steam
         }
 
         // URL must not lead to weird pages
-        $forbiddenWords = ['jscript', 'json', 'debug', 'serviceworker', 'offline', 'delete', '/login', '/attachments/view'];
+        $forbiddenWords = ['jscript', 'json', 'debug', 'serviceworker', 'recurring/suggest', 'offline', 'delete', '/login', '/attachments/view'];
         if (Str::contains($returnUrl, $forbiddenWords)) {
             return $safeUrl;
         }

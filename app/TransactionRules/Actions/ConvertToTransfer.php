@@ -39,11 +39,12 @@ use FireflyIII\Repositories\Account\AccountRepositoryInterface;
 use FireflyIII\Support\Facades\Steam;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Override;
 
 /**
  * Class ConvertToTransfer
  */
-class ConvertToTransfer implements ActionInterface
+final class ConvertToTransfer implements ActionInterface
 {
     /**
      * TriggerInterface constructor.
@@ -56,6 +57,7 @@ class ConvertToTransfer implements ActionInterface
      * @SuppressWarnings("PHPMD.ExcessiveMethodLength")
      * @SuppressWarnings("PHPMD.NPathComplexity")
      */
+    #[Override]
     public function actOnArray(array $journal): bool
     {
         $accountName  = $this->action->getValue($journal);
@@ -239,6 +241,9 @@ class ConvertToTransfer implements ActionInterface
         // update destination transaction:
         $destTransaction->account_id = $opposing->id;
         $destTransaction->save();
+
+        Log::debug(sprintf('The source transaction now has account #%d ("%s")', $sourceTransaction->account_id, $sourceTransaction->account->name));
+        Log::debug(sprintf('The destination transaction now has account #%d ("%s")', $destTransaction->account_id, $destTransaction->account->name));
 
         // check if the currencies are a match.
         /** @var TransactionCurrency $sourceCurrency */

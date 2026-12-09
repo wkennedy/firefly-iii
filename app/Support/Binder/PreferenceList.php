@@ -27,16 +27,18 @@ use FireflyIII\Support\Facades\Preferences;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
+use Override;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Class TagList.
  */
-class PreferenceList implements BinderInterface
+final class PreferenceList implements BinderInterface
 {
     /**
      * @throws NotFoundHttpException
      */
+    #[Override]
     public static function routeBinder(string $value, Route $route): Collection
     {
         if (auth()->check()) {
@@ -46,10 +48,14 @@ class PreferenceList implements BinderInterface
                 throw new NotFoundHttpException();
             }
 
-            $list   = array_unique(explode(',', $value));
+            $list              = array_unique(explode(',', $value));
             Log::debug('List of preferences is', $list);
-            $result = new Collection();
+            $result            = new Collection();
+            $hiddenPreferences = config('firefly.api_hidden_preference_keys');
             foreach ($list as $item) {
+                if (in_array($item, $hiddenPreferences, true) || array_any($hiddenPreferences, fn (string $arrayValue) => str_starts_with($item, $arrayValue))) {
+                    continue;
+                }
                 $current = Preferences::get($item);
                 if (null === $current) {
                     $current = Preferences::set($item, null);

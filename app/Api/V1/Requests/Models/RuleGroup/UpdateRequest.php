@@ -33,7 +33,7 @@ use Illuminate\Foundation\Http\FormRequest;
 /**
  * Class UpdateRequest
  */
-class UpdateRequest extends FormRequest
+final class UpdateRequest extends FormRequest
 {
     use ChecksLogin;
     use ConvertsDataTypes;
@@ -67,6 +67,7 @@ class UpdateRequest extends FormRequest
         return [
             'title'       => 'min:1|max:100|uniqueObjectForUser:rule_groups,title,'.$ruleGroup->id,
             'description' => ['min:1', 'max:32768', 'nullable'],
+            'order'       => ['numeric', 'nullable', 'min:0', 'max:16777216'],
             'active'      => [new IsBoolean()],
         ];
     }

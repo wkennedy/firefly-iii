@@ -88,7 +88,8 @@ final class AccountFactory extends UpstreamFactory
         }
         if (is_string($name)) {
             $types = (array) (config(sprintf('firefly.accountTypeByIdentifier.%s', $name)) ?? []);
-            $type  = AccountType::query()->where('type', $name)->first()
+            $type =
+                AccountType::query()->where('type', $name)->first()
                 ?? AccountType::query()->whereIn('type', [] === $types ? [$name] : $types)->first()
                 ?? $type;
         }

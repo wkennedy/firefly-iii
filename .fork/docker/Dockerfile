@@ -24,8 +24,10 @@ FROM ${NODE_IMAGE} AS assets
 WORKDIR /src
 COPY package.json package-lock.json ./
 COPY resources ./resources
+# --include-workspace-root: since v6.7.15 the v3 workspace's postinstall runs patch-package, which is a
+# root devDependency; without the root install it is 'not found' and npm ci fails.
 RUN mkdir -p public \
- && npm ci --workspace resources/assets/v3 --no-audit --no-fund \
+ && npm ci --workspace resources/assets/v3 --include-workspace-root --no-audit --no-fund \
  && npm run build --workspace resources/assets/v3
 
 # ---------------------------------------------------------------------------

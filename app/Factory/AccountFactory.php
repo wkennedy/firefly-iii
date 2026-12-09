@@ -44,7 +44,7 @@ use Illuminate\Support\Facades\Log;
  *
  * Class AccountFactory
  */
-final class AccountFactory
+class AccountFactory // FORK: not final — FireflyIII\Fork\Factory\AccountFactory extends it (payee aliases)
 {
     use AccountServiceTrait;
     use CreatesObjectGroups;

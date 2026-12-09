@@ -233,6 +233,8 @@ final class ChatTest extends TestCase
         // CSP exception, so its absence is part of the contract.
         $page->assertSee('data-stream-url="' . route('fork.chat.stream') . '"', false);
         $page->assertSee('data-apply-url="' . route('fork.chat.apply') . '"', false);
+        $page->assertSee('data-status-url="' . route('fork.chat.status') . '"', false);
+        $page->assertSee('fk-chat__model', false);
 
         config(['fork.chat' => false]);
         $off = $this->get(route('preferences.index'));

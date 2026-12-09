@@ -58,7 +58,7 @@ use Illuminate\Support\Facades\Log;
  *
  * Class JournalUpdateService
  */
-final class JournalUpdateService
+class JournalUpdateService // FORK: not final — FireflyIII\Fork\Services\JournalUpdateService extends it (learned rules on category corrections)
 {
     use JournalServiceTrait;
 

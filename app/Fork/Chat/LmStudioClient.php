@@ -44,13 +44,18 @@ final class LmStudioClient implements ChatCompletionClient
     private const int MAX_ATTEMPTS = 3;
 
     public function __construct(
-        private readonly Client $client
+        private readonly Client $client,
+        private readonly ModelCatalog $catalog
     ) {}
 
     #[Override]
     public function complete(array $messages, array $tools): array
     {
-        return $this->retrying(fn(): array => $this->attempt($this->payload($messages, $tools)));
+        // The payload (and with it the model) is settled before retrying: "no model is loaded" is
+        // not a blip, and asking three times would only make the person wait longer for the news.
+        $payload = $this->payload($messages, $tools);
+
+        return $this->retrying(fn(): array => $this->attempt($payload));
     }
 
     #[Override]
@@ -64,7 +69,9 @@ final class LmStudioClient implements ChatCompletionClient
 
         // Retries stop the moment the first token reaches the browser: replaying a stream would
         // repeat half an answer, which is worse than the failure it is trying to paper over.
-        return $this->retrying(fn(): array => $this->attemptStream($this->payload($messages, $tools, true), $once), $emitted);
+        $payload = $this->payload($messages, $tools, true);
+
+        return $this->retrying(fn(): array => $this->attemptStream($payload, $once), $emitted);
     }
 
     /**
@@ -171,7 +178,7 @@ final class LmStudioClient implements ChatCompletionClient
      */
     private function payload(array $messages, array $tools, bool $stream = false): array
     {
-        $payload = ['model' => (string) config('fork.chat_model'), 'temperature' => 0, 'messages' => $messages];
+        $payload = ['model' => $this->catalog->current(), 'temperature' => 0, 'messages' => $messages];
         if ([] !== $tools) {
             $payload['tools'] = $tools;
         }
@@ -222,6 +229,9 @@ final class LmStudioClient implements ChatCompletionClient
                 $last = $e->getMessage();
                 Log::warning(sprintf('fork.chat: completion attempt %d/%d failed: %s', $attempt, self::MAX_ATTEMPTS, $last));
                 if ($stop) {
+                    // The server may have gone away or swapped models: let the status dot find out now.
+                    $this->catalog->forget();
+
                     throw new ChatException(sprintf('the answer stopped part-way through: %s', $last));
                 }
                 if ($attempt < self::MAX_ATTEMPTS) {
@@ -229,6 +239,8 @@ final class LmStudioClient implements ChatCompletionClient
                 }
             }
         }
+
+        $this->catalog->forget();
 
         throw new ChatException(sprintf('the language model did not answer: %s', $last));
     }

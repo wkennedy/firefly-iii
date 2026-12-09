@@ -64,7 +64,7 @@ use function Safe\json_encode;
  *
  * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
  */
-final class TransactionJournalFactory
+class TransactionJournalFactory // FORK: not final — FireflyIII\Fork\Factory\TransactionJournalFactory extends it (atomic external_id dedup)
 {
     use JournalServiceTrait;
 

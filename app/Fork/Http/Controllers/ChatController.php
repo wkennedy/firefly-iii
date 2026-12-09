@@ -27,6 +27,7 @@ namespace FireflyIII\Fork\Http\Controllers;
 use FireflyIII\Fork\Chat\CategoryChanger;
 use FireflyIII\Fork\Chat\ChatAgent;
 use FireflyIII\Fork\Chat\ChatException;
+use FireflyIII\Fork\Chat\ModelCatalog;
 use FireflyIII\Fork\Chat\ProposalStore;
 use FireflyIII\Fork\Http\StreamedEventResponse;
 use FireflyIII\Http\Controllers\Controller;
@@ -96,9 +97,10 @@ final class ChatController extends Controller
         ]]);
     }
 
-    public function send(Request $request, ChatAgent $agent): JsonResponse
+    public function send(Request $request, ChatAgent $agent, ModelCatalog $catalog): JsonResponse
     {
         $data = $this->validated($request);
+        $catalog->choose($data['model'] ?? null);
 
         try {
             $answer = $agent->answer($this->user(), $data['message'], $data['history'] ?? [], $data['context'] ?? []);
@@ -121,11 +123,26 @@ final class ChatController extends Controller
      * The same turn as send(), streamed over SSE so the widget can show the model working. Every
      * event is one JSON object; the `done` event carries the canonical answer for the transcript.
      */
-    public function stream(Request $request, ChatAgent $agent): StreamedEventResponse
+    /**
+     * Whether the language-model server answers, and which model the chat will use: the header's
+     * status dot. Cached by ModelCatalog, so an open panel polling this does not reach the server
+     * more than once per fork.chat_status_ttl seconds.
+     */
+    public function status(ModelCatalog $catalog): JsonResponse
+    {
+        if (true !== config('fork.chat')) {
+            abort(404);
+        }
+
+        return response()->json(['data' => $catalog->status()]);
+    }
+
+    public function stream(Request $request, ChatAgent $agent, ModelCatalog $catalog): StreamedEventResponse
     {
         // Validation runs here, outside the stream: a 422 must be an ordinary response, because
         // once the first byte of an event stream is out the status code is already spent.
         $data = $this->validated($request);
+        $catalog->choose($data['model'] ?? null);
         $user = $this->user();
 
         return new StreamedEventResponse(
@@ -205,7 +222,9 @@ final class ChatController extends Controller
             'history.*.content' => ['required', 'string', 'max:8000'],
             'context'           => ['nullable', 'array'],
             'context.start'     => ['nullable', 'date_format:Y-m-d'],
-            'context.end'       => ['nullable', 'date_format:Y-m-d']
+            'context.end'       => ['nullable', 'date_format:Y-m-d'],
+            // Only a wish: ModelCatalog uses it when the server lists it and ignores it otherwise.
+            'model' => ['nullable', 'string', 'max:200']
         ]);
     }
 }

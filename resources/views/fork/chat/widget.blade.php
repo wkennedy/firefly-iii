@@ -14,6 +14,7 @@
          data-stream-url="{{ route('fork.chat.stream') }}"
          data-send-url="{{ route('fork.chat.send') }}"
          data-apply-url="{{ route('fork.chat.apply') }}"
+         data-status-url="{{ route('fork.chat.status') }}"
          data-stream="{{ config('fork.chat_stream') ? '1' : '0' }}"
          data-csrf="{{ csrf_token() }}"
          data-start="{{ session()->has('start') ? \Carbon\Carbon::parse(session('start'))->format('Y-m-d') : '' }}"
@@ -28,6 +29,14 @@
         <section id="fork-chat-panel" class="fk-chat__panel" role="dialog" aria-label="Ask about your finances" hidden>
             <header class="fk-chat__head">
                 <span class="fk-chat__title">Ask about your finances</span>
+                {{-- Which model answers, and whether the server is reachable at all: filled in by chat.js from
+                     /fork/chat/status when the panel opens. The select only appears when the server lists
+                     more than one model and FORK_CHAT_MODEL does not pin one. --}}
+                <span class="fk-chat__model" role="status" aria-live="polite">
+                    <span class="fk-chat__dot" aria-hidden="true"></span>
+                    <span class="fk-chat__model-name">Checking…</span>
+                    <select class="fk-chat__model-select" aria-label="Model" hidden></select>
+                </span>
                 <span class="fk-chat__head-actions">
                     <button type="button" class="fk-chat__icon-button fk-chat__clear">Clear</button>
                     <button type="button" class="fk-chat__icon-button fk-chat__close" aria-label="Close">&times;</button>

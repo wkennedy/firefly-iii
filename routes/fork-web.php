@@ -36,3 +36,5 @@ Route::post('chat/stream', [ChatController::class, 'stream'])->middleware('throt
 // Confirming a proposed change: a separate route, reachable only by the person clicking, never
 // by a tool call (config fork.chat_writes).
 Route::post('chat/apply', [ChatController::class, 'apply'])->middleware('throttle:30,1')->name('fork.chat.apply');
+// The chat header's status dot: is the language-model server up, and which model is loaded.
+Route::get('chat/status', [ChatController::class, 'status'])->middleware('throttle:60,1')->name('fork.chat.status');

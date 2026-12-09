@@ -49,6 +49,7 @@ use FireflyIII\Fork\TransactionRules\Actions\ConvertToLiabilityTransfer;
 use FireflyIII\Models\TransactionJournalMeta;
 use FireflyIII\Services\Internal\Update\JournalUpdateService as UpstreamJournalUpdateService;
 use GuzzleHttp\Client as GuzzleClient;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Override;
@@ -118,7 +119,10 @@ final class ForkServiceProvider extends ServiceProvider
         // Which model the chat uses: the one the LLM server has loaded unless fork.chat_model pins one.
         // Scoped, because it carries the model a request asked for.
         $this->app->scoped(ModelCatalog::class, static fn(): ModelCatalog => new ModelCatalog(new GuzzleClient()));
-        $this->app->bind(ChatCompletionClient::class, static fn(): LmStudioClient => new LmStudioClient(new GuzzleClient()));
+        $this->app->bind(
+            ChatCompletionClient::class,
+            static fn(Application $app): LmStudioClient => new LmStudioClient(new GuzzleClient(), $app->make(ModelCatalog::class))
+        );
 
         // Rule action `convert_liability_transfer` is always registered (so existing rules keep
         // validating); it refuses to act unless the flag below is on.
